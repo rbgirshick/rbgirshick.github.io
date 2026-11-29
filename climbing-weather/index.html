@@ -376,7 +376,7 @@
     </form>
   </p>
   <p class="other">
-    Forecast data: National Weather Service (api.weather.gov), same source as the linked pages.
+    Forecast data: National Weather Service (api.weather.gov), same source as the linked pages. Crags outside the US use Open-Meteo for everything.
     Yesterday's weather and the driest-5-hours amounts come from Open-Meteo, which can differ from the NWS forecast.
   </p>
 </main>
@@ -393,15 +393,19 @@
 // fastDry (0-1): how much of the "rain the day before" penalty it ignores, for quick-drying rock.
 // sun (0, 0.5 or 1): first guess at sun exposure - shaded, part sun or full sun. It sets how much sunshine
 //   offsets cold and worsens heat in the starting guess. It can be changed on the page, per crag.
+// intl: true for crags outside NWS coverage (it is also detected automatically). url: where the name links to.
 const CRAGS = [
   { name: "Little Si",       lat: 47.4988, lon: -121.7541, shelter: 0.7, sun: 0 },  // World Wall: documented as climbable in rain, seeps after long wet spells
-  { name: "Ryan's Wall",     lat: 48.6666, lon: -121.2793, shelter: 0.4, sun: 0.5 },  // gently overhanging; one report of dry rock in rain at Newhalem
-  { name: "Helm's Deep",     lat: 47.537,  lon: -121.602,  shelter: 0.5, sun: 0.5 },  // steep and overhanging; rain behaviour unconfirmed. Reported to lose the sun around midday
+  { name: "Ryan's Wall",     lat: 48.6666, lon: -121.2793, shelter: 0.4, sun: 0 },  // gently overhanging; one report of dry rock in rain at Newhalem
+  { name: "Helm's Deep",     lat: 47.537,  lon: -121.602,  shelter: 0.5, sun: 0 },  // steep and overhanging; rain behaviour unconfirmed
   { name: "Nevermind",       lat: 47.4357, lon: -121.6632, shelter: 0.6, sun: 0 },  // steep, overhanging routes; rain behaviour unconfirmed
   { name: "Index",           lat: 47.8218, lon: -121.5645, sun: 1 },
   { name: "Vantage",         lat: 47.0224, lon: -119.9728, fastDry: 0.5, sun: 1 },  // desert basalt
   { name: "Leavenworth",     lat: 47.5460, lon: -120.6989, sun: 1 },
   { name: "Keechelus Ridge", lat: 47.3622, lon: -121.3031, fastDry: 0.5, sun: 1 },  // documented as quick-drying, southeast face
+  // Outside the US there is no NWS forecast, so these two use Open-Meteo throughout and link to Environment Canada.
+  { name: "Squamish",        lat: 49.6795, lon: -123.1456, sun: 1, intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.680,-123.146" },
+  { name: "Skaha",           lat: 49.4353, lon: -119.5625, sun: 1, intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.435,-119.563" },
   { name: "Smith Rock",      lat: 44.3678, lon: -121.1391, sun: 1 },
   { name: "Mount Erie",      lat: 48.4531, lon: -122.6257, fastDry: 0.5, sun: 1 },  // documented as quick-drying
 ];
@@ -420,7 +424,7 @@ const CRAG_STIFFNESS = 1;     // higher = each crag needs more votes to move off
 const DAYS = 7;               // forecast days shown, after a "Yesterday" column
 const $ = (id) => document.getElementById(id);
 const cragId = (c) => `${c.lat},${c.lon}`;
-const pageUrl = (c) => `https://forecast.weather.gov/MapClick.php?lat=${c.lat}&lon=${c.lon}`;
+const pageUrl = (c) => c.url || `https://forecast.weather.gov/MapClick.php?lat=${c.lat}&lon=${c.lon}`;
 
 // Everything the page should remember (and include in a backup) is saved under a key starting "cw:".
 // Other keys, such as "grid:...", are caches that can be rebuilt and are left out of backups.
@@ -574,6 +578,15 @@ let RENDERING = false;
   const order = store("cw:order") || [];
   const rank = (r) => { const i = order.indexOf(r.id); return i < 0 ? order.length : i; };
   ROWS.sort((a, b) => rank(a) - rank(b));
+  // A crag added to the built-in list after the order was saved is missing from it. Rather than
+  // leaving it at the end, slot it in just before the crag that follows it in the built-in list.
+  const ids = CRAGS.map(cragId);
+  for (const row of ROWS.filter((r) => !r.travel && order.length && !order.includes(r.id))) {
+    const anchor = ids.slice(ids.indexOf(row.id) + 1).find((id) => order.includes(id));
+    ROWS.splice(ROWS.indexOf(row), 1);
+    const at = anchor ? ROWS.findIndex((r) => r.id === anchor) : -1;
+    if (at < 0) ROWS.push(row); else ROWS.splice(at, 0, row);
+  }
 }
 
 // Starting guess per crag: the shared PRIOR with its rain penalties scaled down for sheltered / fast-drying rock.
@@ -691,7 +704,7 @@ async function getJson(url, tries = 3) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return await r.json();
     } catch (e) {
-      if (i >= tries - 1) throw e;
+      if (i >= tries - 1 || e.message === "HTTP 404") throw e;   // "not found" will not change on a retry
       await new Promise((res) => setTimeout(res, 800 * (i + 1)));
     }
   }
@@ -755,15 +768,16 @@ const WMO = { 0: "Sunny", 1: "Mostly Sunny", 2: "Partly Cloudy", 3: "Cloudy", 45
 async function fetchPast(rows) {
   const q = new URLSearchParams({
     latitude: rows.map((r) => r.c.lat).join(","), longitude: rows.map((r) => r.c.lon).join(","),
-    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,wind_speed_10m_max,weather_code,sunrise,sunset",
-    hourly: "precipitation,cloud_cover",
+    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,precipitation_probability_max,wind_speed_10m_max,weather_code,sunrise,sunset",
+    hourly: "precipitation,cloud_cover,temperature_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,precipitation_probability",
     past_days: "2", forecast_days: String(DAYS), temperature_unit: "fahrenheit", wind_speed_unit: "mph",
     precipitation_unit: "inch", timezone: "auto",
   });
   let data = await getJson("https://api.open-meteo.com/v1/forecast?" + q, 2);
   if (!Array.isArray(data)) data = [data];
-  const byId = {}, dryById = {}, extraById = {};
+  const byId = {}, dryById = {}, extraById = {}, omById = {};
   data.forEach((loc, n) => {
+    omById[rows[n].id] = omForecast(loc);
     dryById[rows[n].id] = driestWindows(loc);
     extraById[rows[n].id] = hourlyPrecip(loc);
     const d = loc.daily, out = {};
@@ -782,7 +796,45 @@ async function fetchPast(rows) {
     });
     byId[rows[n].id] = out;
   });
-  return { past: byId, dry: dryById, extra: extraById };
+  return { past: byId, dry: dryById, extra: extraById, om: omById };
+}
+
+// Open-Meteo as a complete forecast: day slots shaped like the NWS ones, and the hourly lines for the
+// popup charts. It is the only source for crags outside NWS coverage, and it fills in yesterday's
+// hourly lines everywhere (NWS publishes no past hours).
+function omForecast(loc) {
+  const d = loc.daily, H = loc.hourly || {}, slots = {}, hourly = {};
+  d.time.forEach((date, i) => {
+    if (d.temperature_2m_max[i] == null) return;
+    const hi = Math.round(d.temperature_2m_max[i]), lo = Math.round(d.temperature_2m_min[i]);
+    const chance = d.precipitation_probability_max ? d.precipitation_probability_max[i] : null;
+    const amount = d.precipitation_sum[i] || 0, wind = Math.round(d.wind_speed_10m_max[i] || 0);
+    const sky = WMO[d.weather_code[i]] || "—";
+    slots[date] = { day: {
+      name: "Forecast", temperature: hi, low: lo, windSpeed: wind + " mph", shortForecast: sky,
+      probabilityOfPrecipitation: { value: chance == null ? Math.min(100, Math.round((d.precipitation_hours[i] || 0) * 10)) : chance },
+      detailedForecast: `${sky}. High ${hi}°, low ${lo}°.` + (chance == null ? "" : ` Chance of precipitation ${chance}%.`) +
+        ` ${amount.toFixed(2)} in of precipitation expected. Wind up to ${wind} mph. (Open-Meteo forecast.)`,
+    } };
+  });
+  const layers = { temp: "temperature_2m", dew: "dew_point_2m", wind: "wind_speed_10m", gust: "wind_gusts_10m",
+    dir: "wind_direction_10m", sky: "cloud_cover", pop: "precipitation_probability", rh: "relative_humidity_2m" };
+  (H.time || []).forEach((t, i) => {
+    const day = hourly[t.slice(0, 10)] = hourly[t.slice(0, 10)] || {};
+    for (const [name, field] of Object.entries(layers)) {
+      if (!H[field] || H[field][i] == null) continue;
+      (day[name] = day[name] || new Array(24).fill(null))[+t.slice(11, 13)] = H[field][i];
+    }
+  });
+  return { slots, hourly };
+}
+
+// The hourly lines for a crag's day: NWS when it has them, otherwise Open-Meteo.
+function hourlyOf(row, key) {
+  const nws = row.hourly && row.hourly[key];
+  if (nws) return { hr: nws, source: "NWS" };
+  const om = row.omHourly && row.omHourly[key];
+  return om ? { hr: om, source: "Open-Meteo" } : { hr: null, source: null };
 }
 
 // Per day: precipitation for each clock hour (index 0 = midnight to 1am) and sunrise / sunset as decimal hours.
@@ -866,6 +918,7 @@ function dayKeys() {
 let KEYS = dayKeys();
 
 const trim = (p) => p && {
+  low: p.low,
   name: p.name, temperature: p.temperature, windSpeed: p.windSpeed, shortForecast: p.shortForecast,
   detailedForecast: p.detailedForecast, probabilityOfPrecipitation: { value: pop(p) },
 };
@@ -953,7 +1006,7 @@ function dayCell(row, key, slot, prev) {
     const ex = row.extra && row.extra[key];
     const x = features(slot, prev, dry, ex);
     const r1 = (a) => (a ? a.map((v) => (v == null ? null : Math.round(v * 10) / 10)) : null);
-    const hourly = row.hourly && row.hourly[key];
+    const hourly = hourlyOf(row, key).hr;
     const rawNow = () => ({
       v: 1, recorded: !!slot.recorded, high: slot.day.temperature, low: slot.night ? slot.night.temperature : slot.day.low,
       rainChance: pop(slot.day), wind: slot.day.windSpeed, description: slot.day.shortForecast,
@@ -961,6 +1014,7 @@ function dayCell(row, key, slot, prev) {
       driest: dry ? { amount: dry.amount, start: dry.start, end: dry.end } : null,
       sunrise: ex ? ex.rise : null, sunset: ex ? ex.set : null,
       precipByHour: ex ? ex.hours : null, cloudByHour: ex ? ex.cloud : null,
+      hourlySource: hourlyOf(row, key).source,
       nwsByHour: hourly ? Object.fromEntries(Object.entries(hourly).map(([k, a]) => [k, r1(a)])) : null,
       exposure: exposureOf(row), shelter: row.c.shelter || 0, fastDry: row.c.fastDry || 0,
     });
@@ -1119,13 +1173,23 @@ async function loadRows(rows) {
   const pastReq = fetchPast(rows).catch(() => null);
   await Promise.all(rows.map(async (row) => {
     try {
-      const fc = await forecastFor(row.c);
+      let fc = null;
+      if (!row.c.intl) {
+        try { fc = await forecastFor(row.c); }
+        catch (e) { if (e.message !== "HTTP 404") throw e; }   // 404: NWS does not cover this point
+      }
       const meteo = await pastReq;
       row.dry = meteo ? meteo.dry[row.id] : null;
       row.extra = meteo ? meteo.extra[row.id] : null;
-      const off = /([+-])(\d\d):(\d\d)$/.exec(fc.properties.periods[0].startTime);
-      loadHourly(row, off ? (off[1] === "-" ? -1 : 1) * (+off[2] * 60 + +off[3]) : 0);
-      row.slots = buildSlots(row.id, byDay(fc.properties.periods), meteo && meteo.past[row.id]);
+      row.omHourly = meteo && meteo.om[row.id] ? meteo.om[row.id].hourly : null;
+      if (fc) {
+        const off = /([+-])(\d\d):(\d\d)$/.exec(fc.properties.periods[0].startTime);
+        loadHourly(row, off ? (off[1] === "-" ? -1 : 1) * (+off[2] * 60 + +off[3]) : 0);
+        row.slots = buildSlots(row.id, byDay(fc.properties.periods), meteo && meteo.past[row.id]);
+      } else {
+        if (!meteo || !meteo.om[row.id]) throw new Error("no forecast source answered for this location");
+        row.slots = buildSlots(row.id, new Map(Object.entries(meteo.om[row.id].slots)), meteo.past[row.id]);
+      }
       row.err = null;
     } catch (e) {
       row.slots = null;
@@ -1421,7 +1485,7 @@ function lineChart(title, series, lo, hi, fmt, sun, opts = {}) {
 
 function dayCharts(info) {
   const out = [];
-  const hr = info.row.hourly && info.row.hourly[info.key];
+  const { hr, source } = hourlyOf(info.row, info.key);
   const ex = info.row.extra && info.row.extra[info.key];
   const dry = info.row.dry && info.row.dry[info.key];
   const has = (k) => hr && hr[k] && hr[k].some((v) => v != null);
@@ -1462,7 +1526,7 @@ function dayCharts(info) {
     const legend = dry ? [["cw", `driest ${WINDOW_HOURS} daylight hours`]] : [];
     out.push(chartBlock(`Precipitation, inches per hour${info.recorded ? " (recorded)" : ""}`, legend, root));
   }
-  if (out.length) out.push(el("div", "chn", (hr ? "Hourly lines: NWS. " : "") + "Bars: Open-Meteo. Shaded hours are before sunrise and after sunset."));
+  if (out.length) out.push(el("div", "chn", (hr ? `Hourly lines: ${source}. ` : "") + "Bars: Open-Meteo. Shaded hours are before sunrise and after sunset."));
   return out;
 }
 
@@ -1592,7 +1656,7 @@ function showHour(hx, clientY) {
       });
     }
   }
-  const hr = info.row.hourly && info.row.hourly[info.key], ex = info.row.extra && info.row.extra[info.key];
+  const hr = hourlyOf(info.row, info.key).hr, ex = info.row.extra && info.row.extra[info.key];
   const at = (k) => (hr && hr[k] && hr[k][h] != null ? hr[k][h] : null);
   const rows = [];
   const add = (cls, name, text) => { if (text != null) rows.push([cls, name, text]); };
@@ -1619,7 +1683,7 @@ function showRange(a, b, clientY) {
   for (const root of pop.querySelectorAll(".ch svg")) {
     root.append(svg("rect", { class: "sel", x: xAt(from), y: root._top, width: xAt(to) - xAt(from), height: PH }));
   }
-  const hr = info.row.hourly && info.row.hourly[info.key], ex = info.row.extra && info.row.extra[info.key];
+  const hr = hourlyOf(info.row, info.key).hr, ex = info.row.extra && info.row.extra[info.key];
   // Line values are on the hour, so a 10am-3pm window covers the samples at 10, 11, 12, 1, 2 and 3.
   const within = (k) => (hr && hr[k] ? hr[k].slice(from, Math.min(23, to) + 1).filter((v) => v != null) : []);
   const range = (k, unit) => {
