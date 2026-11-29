@@ -58,16 +58,16 @@
   details.section { margin-bottom: 22px; }
   details.section > summary { cursor: pointer; width: fit-content; }
   details.section > summary::marker { color: var(--muted); font-size: 14px; }
-  #tcount { font: 400 13px var(--ui); color: var(--muted); margin-left: 4px; }
-  #addform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
-  #addform input {
+  #tcount, #hcount { font: 400 13px var(--ui); color: var(--muted); margin-left: 4px; }
+  .addform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .addform input {
     font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
     border-radius: 999px; padding: 5px 13px;
   }
-  #addform input::placeholder { color: var(--muted); opacity: .8; }
-  #addurl { flex: 1 1 320px; max-width: 520px; }
-  #addname { flex: 0 1 180px; }
-  #addmsg { color: var(--muted); font-size: 13px; }
+  .addform input::placeholder { color: var(--muted); opacity: .8; }
+  .addurl { flex: 1 1 320px; max-width: 520px; }
+  .addname { flex: 0 1 180px; }
+  .addmsg { color: var(--muted); font-size: 13px; }
 
   /* ---- Table ---- */
   .wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 8px 4px; }
@@ -85,9 +85,8 @@
     position: sticky; left: 0; background: var(--panel); text-align: left; font-weight: 600;
     padding: 12px 8px; white-space: nowrap; font-size: 15px; z-index: 1; width: 150px;
   }
-  th.name a { display: inline-block; max-width: 96px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: var(--ink); font: 600 17px/1.2 var(--num); }
+  th.name a { display: inline-block; max-width: 122px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: var(--ink); font: 600 17px/1.2 var(--num); }
   th.name a:hover { color: var(--link); }
-  tr:not(.travel) th.name a { max-width: 116px; }
   th.name small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin: 1px 0 0 18px; }
   .grip {
     display: inline-block; width: 14px; margin-right: 4px; color: var(--muted); opacity: .35;
@@ -101,11 +100,12 @@
   }
   button.rm:hover { opacity: 1; }
   button.ren {
-    border: 0; background: none; padding: 0; margin-left: 8px; font: inherit; color: var(--link); cursor: pointer;
+    border: 0; background: none; padding: 0 2px; margin-left: 6px; font: inherit; font-size: 13px; color: var(--link); cursor: pointer;
     border-radius: 3px; opacity: 0; transition: opacity .1s;
   }
   th.name:hover button.ren, button.ren:focus-visible { opacity: 1; }
-  button.ren:hover { text-decoration: underline; }
+  button.ren:hover { color: var(--ink); }
+  .addmsg button, #hiddenbar button { font-size: 12.5px; padding: 2px 10px; margin-left: 6px; }
   @media (hover: none) { button.ren { opacity: 1; } }
   input.rename {
     width: 100%; font: inherit; font-weight: 600; color: var(--ink); background: var(--bg);
@@ -292,6 +292,7 @@
     button.expo { margin: 0; display: inline-block; font-size: 12.5px; padding: 3px 10px 3px 8px; }
     button.rm { float: none; order: 9; margin-left: auto; font-size: 22px; padding: 0 6px; }
     .grip { display: none; }
+    button.ren { font-size: 18px; padding: 2px 7px; margin-left: 4px; }
     td { padding: 0 3px; scroll-snap-align: start; }
     td.msg { grid-column: 1 / -1; padding: 10px 6px; }
     .cell { height: 136px; }
@@ -299,8 +300,8 @@
     .score .w { display: none; }
     button.vote { font-size: 18px; line-height: 28px; padding: 0 5px; }
     .votes { gap: 3px; }
-    #addurl { flex-basis: 100%; max-width: none; }
-    #addname { flex: 1 1 120px; }
+    .addurl { flex-basis: 100%; max-width: none; }
+    .addname { flex: 1 1 120px; }
     .scale { flex-wrap: wrap; border-radius: 8px; }
     .scale span { flex: 1 1 auto; text-align: center; }
     /* The popup becomes a sheet rising from the bottom; values sit in a bar at the top. */
@@ -328,11 +329,11 @@
 
   <details id="travel" class="section">
     <summary>Travel Crags <span id="tcount"></span></summary>
-    <form id="addform" autocomplete="off">
-      <input id="addurl" type="url" placeholder="Paste a forecast.weather.gov URL" aria-label="weather.gov forecast URL" required>
-      <input id="addname" type="text" placeholder="Name (optional)" aria-label="Crag name">
+    <form class="addform" data-group="travel" autocomplete="off">
+      <input class="addurl" type="text" placeholder="Paste a forecast.weather.gov link, or a lat, lon" aria-label="Forecast link or coordinates for a travel crag" required>
+      <input class="addname" type="text" placeholder="Name (optional)" aria-label="Crag name">
       <button type="submit">Add</button>
-      <span id="addmsg" role="status"></span>
+      <span class="addmsg" role="status"></span>
     </form>
     <div class="wrap" id="twrap" hidden>
       <table>
@@ -342,13 +343,22 @@
     </div>
   </details>
 
-  <h2 class="sec">Home Crags</h2>
-  <div class="wrap">
-    <table>
-      <thead><tr id="head"><th class="name">Crag</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-  </div>
+  <details id="home" class="section">
+    <summary>Home Crags <span id="hcount"></span></summary>
+    <form class="addform" data-group="home" autocomplete="off">
+      <input class="addurl" type="text" placeholder="Paste a forecast.weather.gov link, or a lat, lon" aria-label="Forecast link or coordinates for a home crag" required>
+      <input class="addname" type="text" placeholder="Name (optional)" aria-label="Crag name">
+      <button type="submit">Add</button>
+      <span class="addmsg" role="status"></span>
+    </form>
+    <div class="wrap" id="hwrap">
+      <table>
+        <thead><tr id="head"><th class="name">Crag</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="other" id="hiddenbar" hidden></p>
+  </details>
 
   <div class="legend">
     <div class="scale" aria-label="Rating colours">
@@ -424,7 +434,7 @@ const CRAG_STIFFNESS = 1;     // higher = each crag needs more votes to move off
 const DAYS = 7;               // forecast days shown, after a "Yesterday" column
 const $ = (id) => document.getElementById(id);
 const cragId = (c) => `${c.lat},${c.lon}`;
-const pageUrl = (c) => c.url || `https://forecast.weather.gov/MapClick.php?lat=${c.lat}&lon=${c.lon}`;
+const pageUrl = (c) => c.url || (c.intl ? `https://www.windy.com/${c.lat}/${c.lon}` : `https://forecast.weather.gov/MapClick.php?lat=${c.lat}&lon=${c.lon}`);
 
 // Everything the page should remember (and include in a backup) is saved under a key starting "cw:".
 // Other keys, such as "grid:...", are caches that can be rebuilt and are left out of backups.
@@ -567,10 +577,15 @@ for (const k of Object.keys(VOTES)) {
 let SNAPS = store("cw:snaps") || {};   // cragId -> date -> last seen { day, night } forecast
 let MODEL = { g: new Array(NF).fill(0), d: {} };
 let TRAVEL = store("cw:travel") || [];   // crags added from the page: [{ name, lat, lon }]
-const mkRow = (c, travel) => ({ c, id: cragId(c), travel, slots: null, err: null, loading: true });
+let HOME = store("cw:home") || [];       // home crags added from the page, same shape
+let HIDDEN = store("cw:hidden") || [];   // built-in crags removed on the page: [cragId]
+// travel: which table the crag is in. custom: added on the page (saved whole) rather than built in.
+const mkRow = (c, travel, custom) => ({ c, id: cragId(c), travel, custom: !!custom, slots: null, err: null, loading: true });
 let NAMES = store("cw:names") || {};     // renamed built-in crags: cragId -> name
-const ROWS = [...TRAVEL.map((c) => mkRow(c, true)),
-  ...CRAGS.map((c) => mkRow({ ...c, name: NAMES[cragId(c)] || c.name }, false))];
+const builtinRow = (c) => mkRow({ ...c, name: NAMES[cragId(c)] || c.name }, false, false);
+const ROWS = [...TRAVEL.map((c) => mkRow(c, true, true)),
+  ...CRAGS.filter((c) => !HIDDEN.includes(cragId(c))).map(builtinRow),
+  ...HOME.map((c) => mkRow(c, false, true))];
 let EDIT = null;        // { id, value } while a name is being edited
 let RENDERING = false;
 // Apply the saved drag-and-drop order; crags not in it (new ones) keep their place at the end.
@@ -581,7 +596,7 @@ let RENDERING = false;
   // A crag added to the built-in list after the order was saved is missing from it. Rather than
   // leaving it at the end, slot it in just before the crag that follows it in the built-in list.
   const ids = CRAGS.map(cragId);
-  for (const row of ROWS.filter((r) => !r.travel && order.length && !order.includes(r.id))) {
+  for (const row of ROWS.filter((r) => !r.custom && order.length && !order.includes(r.id))) {
     const anchor = ids.slice(ids.indexOf(row.id) + 1).find((id) => order.includes(id));
     ROWS.splice(ROWS.indexOf(row), 1);
     const at = anchor ? ROWS.findIndex((r) => r.id === anchor) : -1;
@@ -1082,21 +1097,19 @@ function render() {
     a.draggable = false;
     a.title = row.c.name;
     th.append(grip, a);
-    if (row.travel) {
-      const rm = el("button", "rm", "×");
-      rm.type = "button";
-      rm.title = "Remove from Travel Crags";
-      rm.setAttribute("aria-label", "Remove " + row.c.name);
-      rm.addEventListener("click", () => removeTravel(row.id));
-      th.append(rm);
-    }
     const n = Object.keys(VOTES).filter((k) => k.startsWith(row.id + "|")).length;
     const sub = el("small", "", n === 1 ? "1 vote" : n + " votes");
-    const ren = el("button", "ren", "rename");
+    const ren = el("button", "ren", "✎");
     ren.type = "button";
+    ren.title = "Rename";
     ren.setAttribute("aria-label", "Rename " + row.c.name);
     ren.addEventListener("click", () => startRename(row));
-    sub.append(ren);
+    const rm = el("button", "ren", "✕");
+    rm.type = "button";
+    rm.title = "Remove";
+    rm.setAttribute("aria-label", "Remove " + row.c.name);
+    rm.addEventListener("click", () => removeCrag(row.id));
+    sub.append(ren, rm);
     const lvl = EXPO_LEVELS.find(([v]) => v === exposureOf(row)) || EXPO_LEVELS[1];
     const expo = el("button", "expo", `${lvl[2]} ${lvl[1]}`);
     expo.type = "button";
@@ -1144,6 +1157,18 @@ function render() {
   }
   $("twrap").hidden = travel.length === 0;
   $("tcount").textContent = travel.length ? `(${travel.length})` : "";
+  const home = ROWS.length - travel.length;
+  $("hwrap").hidden = home === 0;
+  $("hcount").textContent = home ? `(${home})` : "";
+  // Built-in crags that were removed can be brought back from a line under the table.
+  const gone = CRAGS.filter((c) => HIDDEN.includes(cragId(c)));
+  $("hiddenbar").hidden = gone.length === 0;
+  $("hiddenbar").replaceChildren("Removed built-in crags, click to bring back:", ...gone.map((c) => {
+    const b = el("button", "", NAMES[cragId(c)] || c.name);
+    b.type = "button";
+    b.addEventListener("click", () => restoreBuiltin(cragId(c)));
+    return b;
+  }));
   const n = Object.keys(VOTES).length;
   $("votecount").textContent = n === 0 ? "No votes yet, so ratings are the starting guess." : `Ratings tuned by ${n} vote${n === 1 ? "" : "s"}.`;
   restorePin();
@@ -1162,7 +1187,7 @@ function finishRename(save) {
   const row = ROWS.find((r) => r.id === id), name = value.trim();
   if (save && row && name && name !== row.c.name) {
     row.c.name = name;
-    if (row.travel) saveTravel();
+    if (row.custom) saveCustom();
     else { NAMES[id] = name; store("cw:names", NAMES); }
   }
   render();
@@ -1176,7 +1201,11 @@ async function loadRows(rows) {
       let fc = null;
       if (!row.c.intl) {
         try { fc = await forecastFor(row.c); }
-        catch (e) { if (e.message !== "HTTP 404") throw e; }   // 404: NWS does not cover this point
+        catch (e) {
+          if (e.message !== "HTTP 404") throw e;   // 404: NWS does not cover this point
+          row.c.intl = true;                       // remember, so later loads skip the failed lookup
+          if (row.custom) saveCustom();
+        }
       }
       const meteo = await pastReq;
       row.dry = meteo ? meteo.dry[row.id] : null;
@@ -1212,73 +1241,123 @@ async function load() {
   $("status").textContent = `Updated ${t}` + (failed ? ` · ${failed} failed` : "");
 }
 
-// ---- Travel crags -------------------------------------------------------
-// Pull coordinates out of a weather.gov forecast link (MapClick.php?lat=..&lon=.., or a "lat,lon" in the URL).
-function parseForecastUrl(text) {
-  let lat, lon;
+// ---- Adding and removing crags (both tables work the same way) ------------
+// Coordinates from a forecast link (weather.gov MapClick.php?lat=..&lon=.., or any link with a
+// "lat,lon" in it) or from plain "lat, lon" text. A link that isn't weather.gov is kept as the
+// crag's link, since weather.gov has no page for places outside the US.
+function parseLocation(text) {
+  text = text.trim();
+  let lat, lon, url = null;
   try {
-    const u = new URL(text.trim());
-    if (!/(^|\.)weather\.gov$/.test(u.hostname)) return null;
+    const u = new URL(text);
     const q = u.searchParams;
     lat = parseFloat(q.get("lat") || q.get("textField1"));
     lon = parseFloat(q.get("lon") || q.get("textField2"));
     if (!isFinite(lat) || !isFinite(lon)) {
-      const m = decodeURIComponent(u.pathname + u.search).match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+      const m = decodeURIComponent(u.pathname + u.search + u.hash).match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
       if (m) { lat = +m[1]; lon = +m[2]; }
     }
-  } catch (e) { return null; }
+    if (!/(^|\.)weather\.gov$/.test(u.hostname)) url = u.href;
+  } catch (e) {
+    const m = text.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (m) { lat = +m[1]; lon = +m[2]; }
+  }
   if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-  return { lat: +lat.toFixed(4), lon: +lon.toFixed(4) };
+  const c = { lat: +lat.toFixed(4), lon: +lon.toFixed(4) };
+  if (url) c.url = url;
+  return c;
 }
 
-const saveTravel = () => store("cw:travel", ROWS.filter((r) => r.travel).map((r) => r.c));
+// Crags added on the page are saved whole, one list per table.
+function saveCustom() {
+  store("cw:travel", ROWS.filter((r) => r.custom && r.travel).map((r) => r.c));
+  store("cw:home", ROWS.filter((r) => r.custom && !r.travel).map((r) => r.c));
+}
+const sectionMsg = (travel) => document.querySelector(`form.addform[data-group="${travel ? "travel" : "home"}"] .addmsg`);
 
-$("addform").addEventListener("submit", async (ev) => {
+document.addEventListener("submit", async (ev) => {
+  const form = ev.target.closest && ev.target.closest("form.addform");
+  if (!form) return;
   ev.preventDefault();
-  const msg = $("addmsg");
-  const c = parseForecastUrl($("addurl").value);
-  if (!c) { msg.textContent = "That doesn't look like a weather.gov forecast link with a lat and lon."; return; }
+  const travel = form.dataset.group === "travel";
+  const msg = form.querySelector(".addmsg"), urlBox = form.querySelector(".addurl"), nameBox = form.querySelector(".addname");
+  const c = parseLocation(urlBox.value);
+  if (!c) { msg.textContent = "That needs a forecast link containing a lat and lon, or coordinates like 47.50, -121.75."; return; }
   const id = cragId(c);
   const dup = ROWS.find((r) => r.id === id);
   if (dup) { msg.textContent = `Already listed as ${dup.c.name}.`; return; }
-  c.name = $("addname").value.trim();
-  if (!c.name) {
-    msg.textContent = "Looking up the place name…";
+  if (HIDDEN.includes(id)) { restoreBuiltin(id); urlBox.value = ""; nameBox.value = ""; return; }
+  c.name = nameBox.value.trim();
+  if (!c.name) c.name = `${c.lat}, ${c.lon}`;
+  if (!nameBox.value.trim() || !c.url) {
+    // One lookup tells us the nearest place name and whether NWS covers the spot at all.
+    msg.textContent = "Looking up the location…";
     try {
       const pt = await getJson(`https://api.weather.gov/points/${c.lat},${c.lon}`, 2);
       const near = pt.properties.relativeLocation.properties;
-      c.name = `${near.city}, ${near.state}`;
+      if (!nameBox.value.trim()) c.name = `${near.city}, ${near.state}`;
       store(`grid:${c.lat},${c.lon}`, pt.properties.forecast);
     } catch (e) {
-      c.name = `${c.lat}, ${c.lon}`;
+      if (e.message === "HTTP 404") c.intl = true;   // outside NWS coverage: Open-Meteo will be used
     }
   }
-  const row = mkRow(c, true);
+  const row = mkRow(c, travel, true);
   ROWS.push(row);
   buildPriors();
-  saveTravel();
-  $("addurl").value = "";
-  $("addname").value = "";
-  msg.textContent = `Added ${c.name}.`;
+  saveCustom();
+  urlBox.value = "";
+  nameBox.value = "";
+  msg.textContent = `Added ${c.name}.` + (c.intl ? " It is outside US weather service coverage, so it uses Open-Meteo." : "");
   render();
   loadRows([row]);
 });
 
-function removeTravel(id) {
-  const i = ROWS.findIndex((r) => r.id === id && r.travel);
+// Removing is immediate, with an Undo beside the message. A built-in crag is hidden rather than
+// deleted (it can also be brought back later from the line under the Home table); votes are kept either way.
+let UNDO = null;
+function removeCrag(id) {
+  const i = ROWS.findIndex((r) => r.id === id);
   if (i < 0) return;
-  const name = ROWS[i].c.name;
+  const row = ROWS[i];
   ROWS.splice(i, 1);
-  saveTravel();
-  $("addmsg").textContent = `Removed ${name}. Its votes are kept in case you add it back.`;
+  if (row.custom) saveCustom();
+  else { HIDDEN.push(id); store("cw:hidden", HIDDEN); }
+  UNDO = { row, i };
+  render();
+  const undo = el("button", "", "Undo");
+  undo.type = "button";
+  undo.addEventListener("click", undoRemove);
+  sectionMsg(row.travel).replaceChildren(`Removed ${row.c.name}. Its votes are kept.`, undo);
+}
+function undoRemove() {
+  if (!UNDO) return;
+  const { row, i } = UNDO;
+  UNDO = null;
+  ROWS.splice(Math.min(i, ROWS.length), 0, row);
+  if (row.custom) saveCustom();
+  else { HIDDEN = HIDDEN.filter((x) => x !== row.id); store("cw:hidden", HIDDEN); }
+  buildPriors();
+  sectionMsg(row.travel).textContent = `Restored ${row.c.name}.`;
   render();
 }
+function restoreBuiltin(id) {
+  const c = CRAGS.find((x) => cragId(x) === id);
+  if (!c || !HIDDEN.includes(id)) return;
+  HIDDEN = HIDDEN.filter((x) => x !== id);
+  store("cw:hidden", HIDDEN);
+  const row = builtinRow(c);
+  ROWS.push(row);
+  buildPriors();
+  sectionMsg(false).textContent = `Restored ${row.c.name}.`;
+  render();
+  loadRows([row]);
+}
 
-// Remember whether the Travel Crags section is open.
-{
-  const open = store("cw:travelOpen");
-  $("travel").open = open === null ? true : !!open;
-  $("travel").addEventListener("toggle", () => store("cw:travelOpen", $("travel").open));
+// Remember whether each section is open.
+for (const [id, key] of [["travel", "cw:travelOpen"], ["home", "cw:homeOpen"]]) {
+  const open = store(key);
+  $(id).open = open === null ? true : !!open;
+  $(id).addEventListener("toggle", () => store(key, $(id).open));
 }
 
 // ---- Backup and restore ---------------------------------------------------
