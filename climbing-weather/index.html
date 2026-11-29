@@ -58,7 +58,7 @@
   details.section { margin-bottom: 22px; }
   details.section > summary { cursor: pointer; width: fit-content; }
   details.section > summary::marker { color: var(--muted); font-size: 14px; }
-  #tcount, #hcount { font: 400 13px var(--ui); color: var(--muted); margin-left: 4px; }
+  #tcount, #hcount, #rcount { font: 400 13px var(--ui); color: var(--muted); margin-left: 4px; }
   .addform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
   .addform input {
     font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
@@ -249,6 +249,24 @@
   .scale .r3 { background: var(--r3); color: var(--r3-ink); }
   .scale .r4 { background: var(--r4); color: var(--r4-ink); }
   .scale .r5 { background: var(--r5); color: var(--r5-ink); }
+  #hiddenbar { margin: -8px 0 18px; }
+  details.about { margin: 26px 0 0; color: var(--ink); font-size: 13.5px; line-height: 1.5; }
+  details.about > summary { font-size: 17px; }
+  details.about p, details.about ul { max-width: 78ch; margin: 0 0 10px; }
+  details.about ul { padding-left: 20px; }
+  details.about li { margin-bottom: 4px; }
+  details.about h3 { font: 600 16px/1.2 var(--num); margin: 18px 0 6px; }
+  .mtwrap { overflow-x: auto; margin-bottom: 10px; }
+  table.mt { width: auto; min-width: 0; max-width: 78ch; table-layout: auto; border-collapse: collapse; display: table; }
+  table.mt thead { display: table-header-group; }
+  table.mt tbody { display: table-row-group; }
+  table.mt tr { display: table-row; }
+  table.mt th, table.mt td {
+    display: table-cell; padding: 5px 14px 5px 0; text-align: left; vertical-align: top; white-space: normal;
+    border: 0; border-bottom: 1px solid var(--line); font-size: 13px; position: static; width: auto; background: none;
+  }
+  table.mt thead th { font: 600 13px var(--num); color: var(--muted); overflow: visible; }
+  table.mt td:last-child, table.mt th:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 0; }
   .other { margin: 14px 0 0; color: var(--muted); font-size: 13px; max-width: 78ch; }
   .other button { font-size: 12.5px; padding: 3px 11px; margin-left: 6px; }
   #restorebar { display: block; margin-top: 8px; color: var(--ink); }
@@ -287,7 +305,7 @@
       display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 5px 7px;
       background: none; white-space: normal;
     }
-    tbody th.name a, tbody tr:not(.travel) th.name a { max-width: 60vw; font-size: 20px; }
+    tbody th.name a { max-width: 60vw; font-size: 20px; }
     tbody th.name small { margin: 0; display: inline; }
     button.expo { margin: 0; display: inline-block; font-size: 12.5px; padding: 3px 10px 3px 8px; }
     button.rm { float: none; order: 9; margin-left: auto; font-size: 22px; padding: 0 6px; }
@@ -357,8 +375,24 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
-    <p class="other" id="hiddenbar" hidden></p>
   </details>
+
+  <details id="regional" class="section">
+    <summary>Regional Crags <span id="rcount"></span></summary>
+    <form class="addform" data-group="regional" autocomplete="off">
+      <input class="addurl" type="text" placeholder="Paste a forecast.weather.gov link, or a lat, lon" aria-label="Forecast link or coordinates for a regional crag" required>
+      <input class="addname" type="text" placeholder="Name (optional)" aria-label="Crag name">
+      <button type="submit">Add</button>
+      <span class="addmsg" role="status"></span>
+    </form>
+    <div class="wrap" id="rwrap">
+      <table>
+        <thead><tr id="rhead"></tr></thead>
+        <tbody id="rrows"></tbody>
+      </table>
+    </div>
+  </details>
+  <p class="other" id="hiddenbar" hidden></p>
 
   <div class="legend">
     <div class="scale" aria-label="Rating colours">
@@ -389,6 +423,46 @@
     Forecast data: National Weather Service (api.weather.gov), same source as the linked pages. Crags outside the US use Open-Meteo for everything.
     Yesterday's weather and the driest-5-hours amounts come from Open-Meteo, which can differ from the NWS forecast.
   </p>
+
+  <details id="about" class="section about">
+    <summary>How the rating works</summary>
+    <p>The percentage on each card estimates how likely you are to call that day good for climbing at that crag. It begins as a built-in guess and moves toward your votes.</p>
+
+    <h3>What it looks at</h3>
+    <div class="mtwrap">
+      <table class="mt">
+        <thead><tr><th>Input</th><th>How it is measured</th><th>Starting weight</th></tr></thead>
+        <tbody id="mtbody"></tbody>
+      </table>
+    </div>
+    <p>Each input is multiplied by its weight and the results are added up. That total is turned into a percentage with a logistic curve: a total of 0 is 50%, +2 is 88% and −2 is 12%.</p>
+
+    <h3>The starting guess for each crag</h3>
+    <ul>
+      <li><b>Sun exposure</b> is the chip under each crag's name. It sets the three sun weights in the table: on a full-sun crag a fully sunny day cancels the cold penalty and doubles the heat penalty, and on a shaded crag sunshine does neither.</li>
+      <li><b>Overhanging walls</b> stay climbable in rain, so their two rain penalties are reduced: <span id="shelterlist"></span>.</li>
+      <li><b>Fast-drying rock</b> has the "rain the day before" penalty halved: <span id="drylist"></span>.</li>
+      <li>A crag you add yourself starts at part sun with no rain adjustments.</li>
+    </ul>
+
+    <h3>Learning from your votes</h3>
+    <ul>
+      <li>A vote records that day's inputs for that crag with a thumbs up or down, along with the raw weather behind them.</li>
+      <li>After every vote the model is fitted again from scratch on all your votes. Each crag's weights are its starting guess, plus a correction shared by every crag, plus a correction of its own.</li>
+      <li>Both corrections are pulled toward zero, the shared one <span id="stiffratio"></span> times as hard. So a vote moves its own crag the most and nudges the others a little, and a crag with many votes is governed mainly by its own.</li>
+      <li>With no votes, the rating is the starting guess.</li>
+    </ul>
+
+    <h3>What it does not know</h3>
+    <ul>
+      <li>Rain further back than one day, so seepage after a long wet spell is missed.</li>
+      <li>Humidity and dewpoint, which affect friction.</li>
+      <li>When in the day the sun reaches a wall.</li>
+    </ul>
+
+    <h3>Where the numbers come from</h3>
+    <p>For crags in the US, temperature, wind and rain chance come from the National Weather Service. Hourly precipitation, cloud cover and yesterday's weather come from Open-Meteo, as does everything for crags outside the US.</p>
+  </details>
 </main>
 <div id="tip" role="tooltip"></div>
 <div id="pop" role="tooltip"></div>
@@ -403,6 +477,7 @@
 // fastDry (0-1): how much of the "rain the day before" penalty it ignores, for quick-drying rock.
 // sun (0, 0.5 or 1): first guess at sun exposure - shaded, part sun or full sun. It sets how much sunshine
 //   offsets cold and worsens heat in the starting guess. It can be changed on the page, per crag.
+// group: which table a built-in crag sits in: "home" (the default) or "regional".
 // intl: true for crags outside NWS coverage (it is also detected automatically). url: where the name links to.
 const CRAGS = [
   { name: "Little Si",       lat: 47.4988, lon: -121.7541, shelter: 0.7, sun: 0 },  // World Wall: documented as climbable in rain, seeps after long wet spells
@@ -414,9 +489,9 @@ const CRAGS = [
   { name: "Leavenworth",     lat: 47.5460, lon: -120.6989, sun: 1 },
   { name: "Keechelus Ridge", lat: 47.3622, lon: -121.3031, fastDry: 0.5, sun: 1 },  // documented as quick-drying, southeast face
   // Outside the US there is no NWS forecast, so these two use Open-Meteo throughout and link to Environment Canada.
-  { name: "Squamish",        lat: 49.6795, lon: -123.1456, sun: 1, intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.680,-123.146" },
-  { name: "Skaha",           lat: 49.4353, lon: -119.5625, sun: 1, intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.435,-119.563" },
-  { name: "Smith Rock",      lat: 44.3678, lon: -121.1391, sun: 1 },
+  { name: "Squamish",        lat: 49.6795, lon: -123.1456, sun: 1, group: "regional", intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.680,-123.146" },
+  { name: "Skaha",           lat: 49.4353, lon: -119.5625, sun: 1, group: "regional", intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.435,-119.563" },
+  { name: "Smith Rock",      lat: 44.3678, lon: -121.1391, sun: 1, group: "regional" },
   { name: "Mount Erie",      lat: 48.4531, lon: -122.6257, fastDry: 0.5, sun: 1 },  // documented as quick-drying
 ];
 
@@ -433,6 +508,14 @@ const CRAG_STIFFNESS = 1;     // higher = each crag needs more votes to move off
 
 const DAYS = 7;               // forecast days shown, after a "Yesterday" column
 const $ = (id) => document.getElementById(id);
+// The three crag tables. Each has its own saved list of crags added on the page, and remembers
+// whether it is open; `open` is the state before that has ever been changed.
+const GROUPS = [
+  { id: "travel",   body: "trows", head: "thead", wrap: "twrap", count: "tcount", list: "cw:travel",   openKey: "cw:travelOpen",   open: true },
+  { id: "home",     body: "rows",  head: "head",  wrap: "hwrap", count: "hcount", list: "cw:home",     openKey: "cw:homeOpen",     open: true },
+  { id: "regional", body: "rrows", head: "rhead", wrap: "rwrap", count: "rcount", list: "cw:regional", openKey: "cw:regionalOpen", open: false },
+];
+const TBODIES = GROUPS.map((g) => document.getElementById(g.body));
 const cragId = (c) => `${c.lat},${c.lon}`;
 const pageUrl = (c) => c.url || (c.intl ? `https://www.windy.com/${c.lat}/${c.lon}` : `https://forecast.weather.gov/MapClick.php?lat=${c.lat}&lon=${c.lon}`);
 
@@ -576,16 +659,13 @@ for (const k of Object.keys(VOTES)) {
 }   // "<cragId>|<date>" -> { x: [features], up: bool, t: ms }
 let SNAPS = store("cw:snaps") || {};   // cragId -> date -> last seen { day, night } forecast
 let MODEL = { g: new Array(NF).fill(0), d: {} };
-let TRAVEL = store("cw:travel") || [];   // crags added from the page: [{ name, lat, lon }]
-let HOME = store("cw:home") || [];       // home crags added from the page, same shape
 let HIDDEN = store("cw:hidden") || [];   // built-in crags removed on the page: [cragId]
-// travel: which table the crag is in. custom: added on the page (saved whole) rather than built in.
-const mkRow = (c, travel, custom) => ({ c, id: cragId(c), travel, custom: !!custom, slots: null, err: null, loading: true });
+// group: which table the crag is in. custom: added on the page (saved whole) rather than built in.
+const mkRow = (c, group, custom) => ({ c, id: cragId(c), group, custom: !!custom, slots: null, err: null, loading: true });
 let NAMES = store("cw:names") || {};     // renamed built-in crags: cragId -> name
-const builtinRow = (c) => mkRow({ ...c, name: NAMES[cragId(c)] || c.name }, false, false);
-const ROWS = [...TRAVEL.map((c) => mkRow(c, true, true)),
-  ...CRAGS.filter((c) => !HIDDEN.includes(cragId(c))).map(builtinRow),
-  ...HOME.map((c) => mkRow(c, false, true))];
+const builtinRow = (c) => mkRow({ ...c, name: NAMES[cragId(c)] || c.name }, c.group || "home", false);
+const ROWS = [...CRAGS.filter((c) => !HIDDEN.includes(cragId(c))).map(builtinRow),
+  ...GROUPS.flatMap((g) => (store(g.list) || []).map((c) => mkRow(c, g.id, true)))];
 let EDIT = null;        // { id, value } while a name is being edited
 let RENDERING = false;
 // Apply the saved drag-and-drop order; crags not in it (new ones) keep their place at the end.
@@ -1069,7 +1149,7 @@ function render() {
       return th;
     })];
   const rowEl = (row) => {
-    const tr = el("tr", row.travel ? "travel" : "");
+    const tr = el("tr", row.group);
     tr.dataset.id = row.id;
     const th = el("th", "name");
     if (EDIT && EDIT.id === row.id) {
@@ -1133,15 +1213,17 @@ function render() {
     }
     return tr;
   };
-  const travel = ROWS.filter((r) => r.travel);
   // Phone layout: each row scrolls sideways. Keep its position across rebuilds; a new row starts at Today.
   const scrolls = {};
   document.querySelectorAll("tbody tr").forEach((tr) => { if (tr.querySelector("td.day")) scrolls[tr.dataset.id] = tr.scrollLeft; });
   RENDERING = true;   // rebuilding the rows must not count as leaving the rename box
-  $("head").replaceChildren(...headCells());
-  $("rows").replaceChildren(...ROWS.filter((r) => !r.travel).map(rowEl));
-  $("thead").replaceChildren(...headCells());
-  $("trows").replaceChildren(...travel.map(rowEl));
+  for (const g of GROUPS) {
+    const mine = ROWS.filter((r) => r.group === g.id);
+    $(g.head).replaceChildren(...headCells());
+    $(g.body).replaceChildren(...mine.map(rowEl));
+    $(g.wrap).hidden = mine.length === 0;
+    $(g.count).textContent = mine.length ? `(${mine.length})` : "";
+  }
   RENDERING = false;
   if (window.matchMedia("(max-width: 720px)").matches) {
     document.querySelectorAll("tbody tr").forEach((tr) => {
@@ -1155,12 +1237,7 @@ function render() {
     box.focus();
     if (at == null) box.select(); else box.setSelectionRange(at, at);
   }
-  $("twrap").hidden = travel.length === 0;
-  $("tcount").textContent = travel.length ? `(${travel.length})` : "";
-  const home = ROWS.length - travel.length;
-  $("hwrap").hidden = home === 0;
-  $("hcount").textContent = home ? `(${home})` : "";
-  // Built-in crags that were removed can be brought back from a line under the table.
+  // Built-in crags that were removed can be brought back from a line under the tables.
   const gone = CRAGS.filter((c) => HIDDEN.includes(cragId(c)));
   $("hiddenbar").hidden = gone.length === 0;
   $("hiddenbar").replaceChildren("Removed built-in crags, click to bring back:", ...gone.map((c) => {
@@ -1270,16 +1347,15 @@ function parseLocation(text) {
 
 // Crags added on the page are saved whole, one list per table.
 function saveCustom() {
-  store("cw:travel", ROWS.filter((r) => r.custom && r.travel).map((r) => r.c));
-  store("cw:home", ROWS.filter((r) => r.custom && !r.travel).map((r) => r.c));
+  for (const g of GROUPS) store(g.list, ROWS.filter((r) => r.custom && r.group === g.id).map((r) => r.c));
 }
-const sectionMsg = (travel) => document.querySelector(`form.addform[data-group="${travel ? "travel" : "home"}"] .addmsg`);
+const sectionMsg = (group) => document.querySelector(`form.addform[data-group="${group}"] .addmsg`);
 
 document.addEventListener("submit", async (ev) => {
   const form = ev.target.closest && ev.target.closest("form.addform");
   if (!form) return;
   ev.preventDefault();
-  const travel = form.dataset.group === "travel";
+  const group = form.dataset.group;
   const msg = form.querySelector(".addmsg"), urlBox = form.querySelector(".addurl"), nameBox = form.querySelector(".addname");
   const c = parseLocation(urlBox.value);
   if (!c) { msg.textContent = "That needs a forecast link containing a lat and lon, or coordinates like 47.50, -121.75."; return; }
@@ -1301,7 +1377,7 @@ document.addEventListener("submit", async (ev) => {
       if (e.message === "HTTP 404") c.intl = true;   // outside NWS coverage: Open-Meteo will be used
     }
   }
-  const row = mkRow(c, travel, true);
+  const row = mkRow(c, group, true);
   ROWS.push(row);
   buildPriors();
   saveCustom();
@@ -1327,7 +1403,7 @@ function removeCrag(id) {
   const undo = el("button", "", "Undo");
   undo.type = "button";
   undo.addEventListener("click", undoRemove);
-  sectionMsg(row.travel).replaceChildren(`Removed ${row.c.name}. Its votes are kept.`, undo);
+  sectionMsg(row.group).replaceChildren(`Removed ${row.c.name}. Its votes are kept.`, undo);
 }
 function undoRemove() {
   if (!UNDO) return;
@@ -1337,7 +1413,7 @@ function undoRemove() {
   if (row.custom) saveCustom();
   else { HIDDEN = HIDDEN.filter((x) => x !== row.id); store("cw:hidden", HIDDEN); }
   buildPriors();
-  sectionMsg(row.travel).textContent = `Restored ${row.c.name}.`;
+  sectionMsg(row.group).textContent = `Restored ${row.c.name}.`;
   render();
 }
 function restoreBuiltin(id) {
@@ -1348,16 +1424,17 @@ function restoreBuiltin(id) {
   const row = builtinRow(c);
   ROWS.push(row);
   buildPriors();
-  sectionMsg(false).textContent = `Restored ${row.c.name}.`;
+  sectionMsg(row.group).textContent = `Restored ${row.c.name}.`;
+  $(row.group).open = true;
   render();
   loadRows([row]);
 }
 
 // Remember whether each section is open.
-for (const [id, key] of [["travel", "cw:travelOpen"], ["home", "cw:homeOpen"]]) {
-  const open = store(key);
-  $(id).open = open === null ? true : !!open;
-  $(id).addEventListener("toggle", () => store(key, $(id).open));
+for (const g of GROUPS) {
+  const open = store(g.openKey);
+  $(g.id).open = open === null ? g.open : !!open;
+  $(g.id).addEventListener("toggle", () => { if (store(g.openKey) !== $(g.id).open) store(g.openKey, $(g.id).open); });
 }
 
 // ---- Backup and restore ---------------------------------------------------
@@ -1449,9 +1526,9 @@ $("restoreyes").addEventListener("click", () => {
 
 // Drag a row by its grip to reorder the crags; the order is remembered in this browser.
 let dragId = null;
-const sameGroup = (tr) => { const a = ROWS.find((r) => r.id === dragId), b = ROWS.find((r) => r.id === tr.dataset.id); return !!a && !!b && a.travel === b.travel; };
+const sameGroup = (tr) => { const a = ROWS.find((r) => r.id === dragId), b = ROWS.find((r) => r.id === tr.dataset.id); return !!a && !!b && a.group === b.group; };
 const clearDrop = () => document.querySelectorAll("tr.drop-before, tr.drop-after").forEach((t) => t.classList.remove("drop-before", "drop-after"));
-for (const tb of [$("rows"), $("trows")]) tb.addEventListener("dragstart", (ev) => {
+for (const tb of TBODIES) tb.addEventListener("dragstart", (ev) => {
   const grip = ev.target.closest && ev.target.closest(".grip");
   if (!grip) { ev.preventDefault(); return; }
   const tr = grip.closest("tr");
@@ -1463,7 +1540,7 @@ for (const tb of [$("rows"), $("trows")]) tb.addEventListener("dragstart", (ev) 
   }
   setTimeout(() => tr.classList.add("dragging"), 0);
 });
-for (const tb of [$("rows"), $("trows")]) tb.addEventListener("dragover", (ev) => {
+for (const tb of TBODIES) tb.addEventListener("dragover", (ev) => {
   const tr = ev.target.closest && ev.target.closest("tr");
   if (!dragId || !tr || !sameGroup(tr)) return;
   ev.preventDefault();
@@ -1472,7 +1549,7 @@ for (const tb of [$("rows"), $("trows")]) tb.addEventListener("dragover", (ev) =
   const r = tr.getBoundingClientRect();
   tr.classList.add(ev.clientY < r.top + r.height / 2 ? "drop-before" : "drop-after");
 });
-for (const tb of [$("rows"), $("trows")]) tb.addEventListener("drop", (ev) => {
+for (const tb of TBODIES) tb.addEventListener("drop", (ev) => {
   const tr = ev.target.closest && ev.target.closest("tr");
   if (!dragId || !tr || !sameGroup(tr)) return;
   ev.preventDefault();
@@ -1486,7 +1563,7 @@ for (const tb of [$("rows"), $("trows")]) tb.addEventListener("drop", (ev) => {
   dragId = null;
   render();
 });
-for (const tb of [$("rows"), $("trows")]) tb.addEventListener("dragend", () => { dragId = null; clearDrop(); document.querySelectorAll("tr.dragging").forEach((t) => t.classList.remove("dragging")); });
+for (const tb of TBODIES) tb.addEventListener("dragend", () => { dragId = null; clearDrop(); document.querySelectorAll("tr.dragging").forEach((t) => t.classList.remove("dragging")); });
 
 // ---- Popup charts: one day, midnight to midnight, on a shared hour axis ----
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -1849,11 +1926,11 @@ function showTip(ev) {
   tip.classList.add("on");
 }
 const hideTip = () => { $("tip").classList.remove("on"); hidePop(); };
-for (const tb of [$("rows"), $("trows")]) tb.addEventListener("mouseover", showTip);
-for (const tb of [$("rows"), $("trows")]) tb.addEventListener("mouseleave", hideTip);
-for (const tb of [$("rows"), $("trows")]) tb.addEventListener("focusin", showTip);
-for (const tb of [$("rows"), $("trows")]) tb.addEventListener("focusout", hideTip);
-for (const tb of [$("rows"), $("trows")]) tb.addEventListener("click", (ev) => {
+for (const tb of TBODIES) tb.addEventListener("mouseover", showTip);
+for (const tb of TBODIES) tb.addEventListener("mouseleave", hideTip);
+for (const tb of TBODIES) tb.addEventListener("focusin", showTip);
+for (const tb of TBODIES) tb.addEventListener("focusout", hideTip);
+for (const tb of TBODIES) tb.addEventListener("click", (ev) => {
   $("tip").classList.remove("on");
   if (ev.target.closest("button, a, input")) { hidePop(); return; }   // thumbs, links and the rename box keep their own behaviour
   const cell = ev.target.closest(".cell");
@@ -1866,6 +1943,32 @@ window.addEventListener("scroll", () => {
   $("tip").classList.remove("on");
   if (PIN && $("pop")._for) placePop($("pop")._for); else hidePop();
 }, true);
+
+// ---- "How the rating works": the parts that mirror the model's settings are filled in from them ----
+{
+  const w = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
+  const bySun = (lo, hi) => (lo === hi ? w(lo) : `${lo === 0 ? "0" : w(lo)} shaded to ${w(hi)} full sun`);
+  const inputs = [
+    ["Baseline", "The same for every day.", w(PRIOR[0])],
+    ["Rain", "Precipitation in the day's driest 5 daylight hours, on a square-root scale so light rain still counts: 0.02 in is 0.28, 0.07 in is 0.53, and 0.25 in or more is 1.", w(PRIOR[1])],
+    ["Rain the day before", "The previous day's rain chance, 0 to 1.", w(PRIOR[2])],
+    ["Cold", "Each 10°F the high is below 50°F.", w(PRIOR[3])],
+    ["Heat", "Each 10°F the high is above 78°F.", w(PRIOR[4])],
+    ["Wind", "Each 10 mph of the day's strongest forecast wind.", w(PRIOR[5])],
+    ["Sun", "The clear-sky share of the daylight hours, 0 to 1.", bySun(0.3, 0.6)],
+    ["Sunny while cold", "Cold multiplied by sun.", bySun(0, -PRIOR[3])],
+    ["Sunny while hot", "Heat multiplied by sun.", bySun(0, -0.8)],
+  ];
+  $("mtbody").replaceChildren(...inputs.map((cells) => {
+    const tr = el("tr");
+    tr.append(...cells.map((t) => el("td", "", t)));
+    return tr;
+  }));
+  const list = (items) => items.join(", ") || "none";
+  $("shelterlist").textContent = list(CRAGS.filter((c) => c.shelter).map((c) => `${c.name} by ${Math.round(c.shelter * 100)}%`));
+  $("drylist").textContent = list(CRAGS.filter((c) => c.fastDry).map((c) => c.name));
+  $("stiffratio").textContent = (SHARED_STIFFNESS / CRAG_STIFFNESS).toLocaleString();
+}
 
 // ---- Sync controls ----
 $("syncbtn").addEventListener("click", () => {
