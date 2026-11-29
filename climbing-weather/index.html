@@ -1,0 +1,1756 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Climbing Weather</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CclipPath id='r'%3E%3Crect width='64' height='64' rx='14'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url(%23r)'%3E%3Crect width='64' height='64' fill='%234a9be8'/%3E%3Ccircle cx='47' cy='17' r='9' fill='%23ffd23f'/%3E%3Cpath d='M-4 64 L24 16 L40 42 L47 33 L68 64 Z' fill='%23475560'/%3E%3Cpath d='M24 16 L15.5 30.5 L21 27 L25 32 L29 27 L33.5 31.5 Z' fill='%23ffffff'/%3E%3Cpath d='M40 42 L47 33 L68 64 L53 64 Z' fill='%2337434c'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  /* Palette: wet granite, spruce ink, alpine-lake teal. Type: Avenir Next, with its condensed cut for numbers. */
+  :root {
+    --bg: #e8edeb; --panel: #f9fbfa; --ink: #14262b; --muted: #5b6b70; --line: #d6dedb;
+    --link: #0b6a73;
+    --r1: #f3d9d6; --r1-ink: #6e211c;
+    --r2: #f6e1cc; --r2-ink: #6b3410;
+    --r3: #f5ebc4; --r3-ink: #5a4703;
+    --r4: #e3eec9; --r4-ink: #3d5210;
+    --r5: #cfe9d2; --r5-ink: #164a26;
+    --none: #e4e9e7;
+    --ui: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+    --num: "Avenir Next Condensed", "Avenir Next", "Arial Narrow", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1719; --panel: #162124; --ink: #e3ecec; --muted: #8fa1a5; --line: #26353a;
+      --link: #63c7cf;
+      --r1: #4a2523; --r1-ink: #f7d0cc;
+      --r2: #4b301e; --r2-ink: #f7d8be;
+      --r3: #463c15; --r3-ink: #f3e3a4;
+      --r4: #34411a; --r4-ink: #dcebae;
+      --r5: #1c3d26; --r5-ink: #c5ecc9;
+      --none: #1d2a2e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 16px 56px; background: var(--bg); color: var(--ink);
+    font: 14px/1.4 var(--ui);
+  }
+  main { max-width: 1280px; margin: 0 auto; }
+  :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+  /* ---- Header ---- */
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 18px; margin-bottom: 22px; }
+  h1 { font: 700 36px/1 var(--num); margin: 0; letter-spacing: -0.005em; }
+  #status { display: block; color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .spacer { flex: 1; }
+  button {
+    font: inherit; font-weight: 500; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 999px; padding: 5px 14px; cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+  /* ---- Sections ---- */
+  h2.sec, details.section > summary { font: 600 20px/1.2 var(--num); margin: 0; padding: 0 2px 10px; }
+  details.section { margin-bottom: 22px; }
+  details.section > summary { cursor: pointer; width: fit-content; }
+  details.section > summary::marker { color: var(--muted); font-size: 14px; }
+  #tcount { font: 400 13px var(--ui); color: var(--muted); margin-left: 4px; }
+  #addform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  #addform input {
+    font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 999px; padding: 5px 13px;
+  }
+  #addform input::placeholder { color: var(--muted); opacity: .8; }
+  #addurl { flex: 1 1 320px; max-width: 520px; }
+  #addname { flex: 0 1 180px; }
+  #addmsg { color: var(--muted); font-size: 13px; }
+
+  /* ---- Table ---- */
+  .wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 8px 4px; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 930px; table-layout: fixed; }
+  th, td { padding: 5px 4px; vertical-align: top; }
+  tbody tr + tr > * { border-top: 1px solid var(--line); }
+  thead th { text-align: left; white-space: nowrap; padding: 12px 6px 8px; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+  thead th .dow { display: block; font: 600 16px/1.15 var(--num); color: var(--muted); }
+  thead th .dt { display: block; font-size: 11.5px; color: var(--muted); }
+  thead th.weekend .dow { color: var(--ink); }
+  thead th.today .dow { color: var(--link); }
+  thead th.past .dow { font-weight: 500; font-style: italic; }
+  thead th.name { font: 600 16px/1.15 var(--num); color: var(--muted); vertical-align: top; }
+  th.name {
+    position: sticky; left: 0; background: var(--panel); text-align: left; font-weight: 600;
+    padding: 12px 8px; white-space: nowrap; font-size: 15px; z-index: 1; width: 150px;
+  }
+  th.name a { display: inline-block; max-width: 96px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: var(--ink); font: 600 17px/1.2 var(--num); }
+  th.name a:hover { color: var(--link); }
+  tr:not(.travel) th.name a { max-width: 116px; }
+  th.name small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin: 1px 0 0 18px; }
+  .grip {
+    display: inline-block; width: 14px; margin-right: 4px; color: var(--muted); opacity: .35;
+    cursor: grab; user-select: none; font-weight: 400;
+  }
+  .grip:hover { opacity: 1; }
+  .grip:active { cursor: grabbing; }
+  button.rm {
+    float: right; border: 0; background: none; padding: 0 2px; font-size: 15px; line-height: 20px;
+    color: var(--muted); opacity: .45; border-radius: 4px;
+  }
+  button.rm:hover { opacity: 1; }
+  button.ren {
+    border: 0; background: none; padding: 0; margin-left: 8px; font: inherit; color: var(--link); cursor: pointer;
+    border-radius: 3px; opacity: 0; transition: opacity .1s;
+  }
+  th.name:hover button.ren, button.ren:focus-visible { opacity: 1; }
+  button.ren:hover { text-decoration: underline; }
+  @media (hover: none) { button.ren { opacity: 1; } }
+  input.rename {
+    width: 100%; font: inherit; font-weight: 600; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--link); border-radius: 6px; padding: 2px 6px;
+  }
+  th.name small.hint { margin-left: 0; font-size: 11px; }
+  button.expo {
+    display: block; margin: 5px 0 0 18px; padding: 1px 8px 1px 6px; font-size: 11.5px; font-weight: 400;
+    color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 999px;
+  }
+  button.expo:hover { color: var(--ink); border-color: var(--muted); }
+  tr.dragging { opacity: .4; }
+  tr.drop-before > * { box-shadow: inset 0 2px 0 var(--link); }
+  tr.drop-after > * { box-shadow: inset 0 -2px 0 var(--link); }
+  td.msg { color: var(--muted); padding: 16px 8px; }
+
+  /* ---- Day cards ---- */
+  .cell {
+    position: relative; border-radius: 10px; padding: 6px 8px 10px; height: 116px; overflow: hidden;
+    background: var(--none); display: flex; flex-direction: column; container-type: inline-size;
+  }
+  .cell.r1 { background: var(--r1); color: var(--r1-ink); }
+  .cell.r2 { background: var(--r2); color: var(--r2-ink); }
+  .cell.r3 { background: var(--r3); color: var(--r3-ink); }
+  .cell.r4 { background: var(--r4); color: var(--r4-ink); }
+  .cell.r5 { background: var(--r5); color: var(--r5-ink); }
+  /* Rating meter along the bottom edge: the track is the card width, the fill is the rating. */
+  .cell.rated::before, .cell.rated::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; background: currentColor; }
+  .cell.rated::before { width: 100%; opacity: .13; }
+  .cell.rated::after { width: var(--p); opacity: .6; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+  .temp { font: 600 22px/1.15 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .temp .lo { font-weight: 500; font-size: 15px; opacity: .7; }
+  .icon { font-size: 17px; flex: none; }
+  .meta { font: 500 13.5px/1.3 var(--num); font-variant-numeric: tabular-nums; display: flex; gap: 0 8px; margin-top: 1px; overflow: hidden; }
+  .meta span { white-space: nowrap; }
+  .short b { font: 700 12px/1 var(--num); font-variant-numeric: tabular-nums; }
+  .short {
+    font-size: 11.5px; line-height: 1.25; opacity: .85; margin-top: 3px;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+  .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .score { font: 700 18px/1 var(--num); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .score .w { font: 500 11.5px var(--ui); opacity: .8; }
+  .votes { display: flex; gap: 2px; }
+  button.vote {
+    padding: 0 3px; font-size: 14px; line-height: 22px; border-radius: 6px; background: transparent;
+    border: 1px solid transparent; filter: grayscale(1); opacity: .45;
+  }
+  button.vote:hover { opacity: 1; filter: none; border-color: currentColor; }
+  button.vote[aria-pressed="true"] { opacity: 1; filter: none; border-color: currentColor; background: var(--panel); }
+  @container (max-width: 110px) { .meta .u { display: none; } }
+  @container (max-width: 112px) {
+    .score .w { display: none; }
+    .temp { font-size: 19px; }
+    .temp .lo { font-size: 13px; }
+    .icon { font-size: 14px; }
+    .cell { padding-left: 7px; padding-right: 6px; }
+    button.vote { padding: 0 1px; font-size: 13px; }
+    .votes { gap: 0; }
+  }
+  td.past .cell { opacity: .55; transition: opacity .12s; }
+  td.past .cell:hover, td.past .cell:focus-within { opacity: 1; }
+
+  #tip {
+    position: fixed; z-index: 10; pointer-events: none; white-space: nowrap;
+    background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 500;
+    padding: 4px 9px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+    transform: translate(-50%, -100%); opacity: 0; transition: opacity .08s;
+  }
+  #tip.on { opacity: 1; }
+  #pop {
+    position: fixed; z-index: 9; pointer-events: none; width: 376px; max-width: calc(100vw - 16px);
+    background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px 13px; font-size: 13px; line-height: 1.45;
+    box-shadow: 0 10px 30px rgba(10, 30, 35, .18), 0 2px 6px rgba(10, 30, 35, .10);
+    visibility: hidden; opacity: 0; transition: opacity .08s;
+  }
+  #pop.on { visibility: visible; opacity: 1; }
+  #pop .pt { font: 600 17px/1.2 var(--num); margin-bottom: 7px; }
+  #pop .pr { display: inline-block; font: 700 13.5px/1 var(--num); padding: 4px 9px; border-radius: 999px; background: var(--none); margin-bottom: 7px; }
+  #pop .pr.r1 { background: var(--r1); color: var(--r1-ink); }
+  #pop .pr.r2 { background: var(--r2); color: var(--r2-ink); }
+  #pop .pr.r3 { background: var(--r3); color: var(--r3-ink); }
+  #pop .pr.r4 { background: var(--r4); color: var(--r4-ink); }
+  #pop .pr.r5 { background: var(--r5); color: var(--r5-ink); }
+  #pop .pd { color: var(--muted); font-size: 12.5px; }
+  #pop p { margin: 8px 0 0; }
+  #pop p b { font-weight: 600; }
+  #pop p { font-size: 12.5px; line-height: 1.4; }
+  #pop, #vals { --c1: #257de0; --c2: #f47230; --c3: #00b894; }
+  @media (prefers-color-scheme: dark) { #pop, #vals { --c1: #338ced; --c2: #e76624; --c3: #00a888; } }
+  #pop.pinned { pointer-events: auto; max-height: calc(100vh - 16px); overflow-y: auto; border-color: var(--muted); }
+  #pop.pinned .ch svg { cursor: crosshair; }
+  .cell { cursor: pointer; }
+  .cell.pinned { box-shadow: 0 0 0 2px var(--ink); }
+  td.past .cell.pinned { opacity: 1; }
+  .ch .arw { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+  .ch .sel { fill: var(--ink); opacity: .13; stroke: var(--ink); stroke-width: 1; }
+  #pop.pinned .ch svg { user-select: none; }
+  .ch .cross { stroke: var(--ink); stroke-width: 1; opacity: .55; }
+  .ch .crossb { fill: var(--ink); opacity: .12; }
+  .ch .mk { stroke: var(--panel); stroke-width: 2; }
+  .ch .mk.c1 { fill: var(--c1); } .ch .mk.c2 { fill: var(--c2); } .ch .mk.c3 { fill: var(--c3); }
+  #vals {
+    position: fixed; z-index: 11; pointer-events: none; visibility: hidden;
+    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 3px 8px;
+    background: var(--panel); color: var(--ink); border: 1px solid var(--muted); border-radius: 9px;
+    padding: 8px 11px 9px; font-size: 12px; white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(10, 30, 35, .22);
+  }
+  #vals.on { visibility: visible; }
+  #vals .vh { grid-column: 1 / -1; font: 600 14px/1.2 var(--num); margin-bottom: 2px; }
+  #vals i { width: 12px; height: 3px; border-radius: 2px; }
+  #vals i.sq { height: 9px; width: 9px; }
+  #vals i.c1 { background: var(--c1); } #vals i.c2 { background: var(--c2); } #vals i.c3 { background: var(--c3); }
+  #vals b { font: 600 13px/1.2 var(--num); font-variant-numeric: tabular-nums; text-align: right; }
+  .ch { margin-top: 9px; }
+  .chh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: 11.5px; color: var(--muted); }
+  .cht { font: 600 13px/1.2 var(--num); color: var(--ink); margin-right: 2px; }
+  .chl i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+  .chl i.c1 { background: var(--c1); } .chl i.c2 { background: var(--c2); } .chl i.c3 { background: var(--c3); }
+  .chl i.cw { height: 9px; border-radius: 2px; background: var(--link); opacity: .22; }
+  .ch svg { display: block; width: 100%; height: auto; }
+  .ch .ax { font: 9.5px var(--ui); fill: var(--muted); }
+  .ch .grid { stroke: var(--line); stroke-width: 1; }
+  .ch .base { stroke: var(--muted); stroke-width: 1; opacity: .5; }
+  .ch .night { fill: var(--ink); opacity: .06; }
+  .ch .win { fill: var(--link); opacity: .16; }
+  .ch .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .ch .ln.c1 { stroke: var(--c1); } .ch .ln.c2 { stroke: var(--c2); } .ch .ln.c3 { stroke: var(--c3); }
+  .ch .bar { fill: var(--c1); }
+  .chn { margin-top: 5px; font-size: 11px; color: var(--muted); }
+
+  /* ---- Legend and notes ---- */
+  .legend { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; color: var(--muted); font-size: 12.5px; }
+  .scale { display: flex; border-radius: 8px; overflow: hidden; font: 600 12.5px/1 var(--num); }
+  .scale span { padding: 7px 12px; white-space: nowrap; }
+  .scale .r1 { background: var(--r1); color: var(--r1-ink); }
+  .scale .r2 { background: var(--r2); color: var(--r2-ink); }
+  .scale .r3 { background: var(--r3); color: var(--r3-ink); }
+  .scale .r4 { background: var(--r4); color: var(--r4-ink); }
+  .scale .r5 { background: var(--r5); color: var(--r5-ink); }
+  .other { margin: 14px 0 0; color: var(--muted); font-size: 13px; max-width: 78ch; }
+  .other button { font-size: 12.5px; padding: 3px 11px; margin-left: 6px; }
+  #restorebar { display: block; margin-top: 8px; color: var(--ink); }
+  #restorebar[hidden] { display: none; }
+  #restoreyes { border-color: var(--link); color: var(--link); }
+  #syncform { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; width: 100%; }
+  #syncform[hidden] { display: none; }
+  #synctoken {
+    flex: 1 1 280px; max-width: 420px; font: inherit; font-size: 13px; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px;
+  }
+  .dl { display: none; font: 600 12.5px/1.2 var(--num); opacity: .8; margin-bottom: 1px; }
+  .pclose {
+    float: right; margin: -3px -4px 0 8px; padding: 3px 12px; font-size: 12.5px;
+  }
+  #pop.pinned .ch svg { touch-action: pan-y; }
+
+  /* ---- Phone layout: each crag is a block with its days in a sideways-scrolling strip ---- */
+  @media (max-width: 720px) {
+    body { padding: 18px 10px 44px; }
+    h1 { font-size: 30px; }
+    header { margin-bottom: 16px; align-items: center; }
+    .wrap { padding: 0; overflow: visible; background: none; border: 0; border-radius: 0; }
+    table { display: block; min-width: 0; }
+    thead { display: none; }
+    tbody { display: block; }
+    tbody tr {
+      display: grid; grid-template-columns: repeat(8, 136px); overflow-x: auto; scroll-snap-type: x proximity;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 5px 8px; margin-bottom: 10px;
+      scrollbar-width: none; overscroll-behavior-x: contain;
+    }
+    tbody tr::-webkit-scrollbar { display: none; }
+    tbody tr + tr > * { border-top: 0; }
+    tbody th.name {
+      grid-column: 1 / -1; justify-self: start; position: sticky; left: 0; width: calc(100vw - 34px);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 5px 7px;
+      background: none; white-space: normal;
+    }
+    tbody th.name a, tbody tr:not(.travel) th.name a { max-width: 60vw; font-size: 20px; }
+    tbody th.name small { margin: 0; display: inline; }
+    button.expo { margin: 0; display: inline-block; font-size: 12.5px; padding: 3px 10px 3px 8px; }
+    button.rm { float: none; order: 9; margin-left: auto; font-size: 22px; padding: 0 6px; }
+    .grip { display: none; }
+    td { padding: 0 3px; scroll-snap-align: start; }
+    td.msg { grid-column: 1 / -1; padding: 10px 6px; }
+    .cell { height: 136px; }
+    .dl { display: block; }
+    .score .w { display: none; }
+    button.vote { font-size: 18px; line-height: 28px; padding: 0 5px; }
+    .votes { gap: 3px; }
+    #addurl { flex-basis: 100%; max-width: none; }
+    #addname { flex: 1 1 120px; }
+    .scale { flex-wrap: wrap; border-radius: 8px; }
+    .scale span { flex: 1 1 auto; text-align: center; }
+    /* The popup becomes a sheet rising from the bottom; values sit in a bar at the top. */
+    #pop {
+      left: 0 !important; top: auto !important; bottom: 0; width: 100%; max-width: none; max-height: 82vh !important;
+      border-radius: 16px 16px 0 0; border-width: 1px 0 0; padding: 14px 14px 28px;
+    }
+    #vals { left: 8px !important; right: 8px; top: 8px !important; }
+    .pclose { padding: 6px 16px; font-size: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Climbing Weather</h1>
+      <span id="status">Loading…</span>
+    </div>
+    <span class="spacer"></span>
+    <a href="https://www.northbendweather.com/" target="_blank" rel="noopener">northbendweather.com ↗</a>
+    <button id="refresh" type="button">Refresh</button>
+  </header>
+
+  <details id="travel" class="section">
+    <summary>Travel Crags <span id="tcount"></span></summary>
+    <form id="addform" autocomplete="off">
+      <input id="addurl" type="url" placeholder="Paste a forecast.weather.gov URL" aria-label="weather.gov forecast URL" required>
+      <input id="addname" type="text" placeholder="Name (optional)" aria-label="Crag name">
+      <button type="submit">Add</button>
+      <span id="addmsg" role="status"></span>
+    </form>
+    <div class="wrap" id="twrap" hidden>
+      <table>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="trows"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <h2 class="sec">Home Crags</h2>
+  <div class="wrap">
+    <table>
+      <thead><tr id="head"><th class="name">Crag</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="legend">
+    <div class="scale" aria-label="Rating colours">
+      <span class="r1">under 20% good</span><span class="r2">20–39%</span><span class="r3">40–59%</span><span class="r4">60–79%</span><span class="r5">80%+</span>
+    </div>
+    <span>Each card shows the high and overnight low in °F, daytime rain chance and wind in mph. The bold amount is the precipitation expected in the driest 5-hour stretch between sunrise and sunset; hover a card for when that is and the full forecast. The rating uses that amount, and each crag's sun exposure (the chip under its name) sets how far sunshine offsets cold.</span>
+  </div>
+
+  <p class="other">
+    <span id="votecount"></span>
+    Vote 👍 or 👎 on a day once you know how it climbed; click the same thumb again to undo.
+    <button id="export" type="button" title="Saves everything this page remembers to a file">Export backup</button><button id="import" type="button" title="Restores the page from an exported file">Restore backup</button>
+    <span id="restorebar" hidden>
+      <span id="restoremsg"></span>
+      <button id="restoreyes" type="button">Replace</button><button id="restoreno" type="button">Cancel</button>
+    </span>
+    <input id="importfile" type="file" accept="application/json,.json" hidden>
+  </p>
+  <p class="other">
+    <span id="syncmsg"></span>
+    <button id="syncbtn" type="button">Set up sync</button>
+    <form id="syncform" hidden autocomplete="off">
+      <input id="synctoken" type="password" placeholder="Paste the GitHub token for the state repository" aria-label="GitHub token" autocomplete="off">
+      <button type="submit">Connect</button><button id="synccancel" type="button">Cancel</button>
+    </form>
+  </p>
+  <p class="other">
+    Forecast data: National Weather Service (api.weather.gov), same source as the linked pages.
+    Yesterday's weather and the driest-5-hours amounts come from Open-Meteo, which can differ from the NWS forecast.
+  </p>
+</main>
+<div id="tip" role="tooltip"></div>
+<div id="pop" role="tooltip"></div>
+<div id="vals" role="tooltip"></div>
+
+<script>
+// Edit this list to add, rename or reorder crags. Names link to the NWS point forecast.
+// Votes are stored against the coordinates, so renaming a crag keeps its votes.
+//
+// shelter (0-1): how much of the rain and day-before penalties the starting guess ignores, for overhanging
+//   walls that stay climbable while it rains. 0 = fully exposed, 1 = rain doesn't matter.
+// fastDry (0-1): how much of the "rain the day before" penalty it ignores, for quick-drying rock.
+// sun (0, 0.5 or 1): first guess at sun exposure - shaded, part sun or full sun. It sets how much sunshine
+//   offsets cold and worsens heat in the starting guess. It can be changed on the page, per crag.
+const CRAGS = [
+  { name: "Helm's Deep",     lat: 47.537,  lon: -121.602,  shelter: 0.5, sun: 0.5 },  // steep and overhanging; rain behaviour unconfirmed. Reported to lose the sun around midday
+  { name: "Little Si",       lat: 47.4988, lon: -121.7541, shelter: 0.7, sun: 0 },  // World Wall: documented as climbable in rain, seeps after long wet spells
+  { name: "Nevermind",       lat: 47.4357, lon: -121.6632, shelter: 0.6, sun: 0 },  // steep, overhanging routes; rain behaviour unconfirmed
+  { name: "Keechelus Ridge", lat: 47.3622, lon: -121.3031, fastDry: 0.5, sun: 1 },  // documented as quick-drying, southeast face
+  { name: "Vantage",         lat: 47.0224, lon: -119.9728, fastDry: 0.5, sun: 1 },  // desert basalt
+  { name: "Leavenworth",     lat: 47.5460, lon: -120.6989, sun: 1 },
+  { name: "Index",           lat: 47.8218, lon: -121.5645, sun: 1 },
+  { name: "Mount Erie",      lat: 48.4531, lon: -122.6257, fastDry: 0.5, sun: 1 },  // documented as quick-drying
+  { name: "Ryan's Wall",     lat: 48.6666, lon: -121.2793, shelter: 0.4, sun: 0.5 },  // gently overhanging; one report of dry rock in rain at Newhalem
+  { name: "Smith Rock",      lat: 44.3678, lon: -121.1391, sun: 1 },
+];
+
+// ---- Rating model -------------------------------------------------------
+// Logistic model over these inputs. PRIOR is the starting guess; votes adjust
+// it with a small shared correction plus a larger per-crag correction.
+const FEATURES = ["base", "rain in the driest 5 daylight hours", "rain the day before", "cold (below 50°)", "heat (above 78°)", "wind", "sun",
+  "sunny while cold", "sunny while hot"];
+// The last three (sun and the two sun interactions) are placeholders here: buildPriors() sets them from each crag's exposure.
+const PRIOR    = [ 2.0,   -5.0,          -2.0,                  -2.0,               -0.8,               -0.3,   0.45,  1.0,  -0.4 ];
+const NF = PRIOR.length;
+const SHARED_STIFFNESS = 2;   // higher = a vote at one crag affects the others less
+const CRAG_STIFFNESS = 1;     // higher = each crag needs more votes to move off the shared guess
+
+const DAYS = 7;               // forecast days shown, after a "Yesterday" column
+const $ = (id) => document.getElementById(id);
+const cragId = (c) => `${c.lat},${c.lon}`;
+const pageUrl = (c) => `https://forecast.weather.gov/MapClick.php?lat=${c.lat}&lon=${c.lon}`;
+
+// Everything the page should remember (and include in a backup) is saved under a key starting "cw:".
+// Other keys, such as "grid:...", are caches that can be rebuilt and are left out of backups.
+function store(key, value) {
+  try {
+    if (value === undefined) return JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify(value));
+    if (key.startsWith("cw:") && !SYNC_SKIP.includes(key)) markDirty();
+  } catch (e) { /* storage unavailable: page still works for this session */ }
+  return null;
+}
+
+// ---- Sync with GitHub -----------------------------------------------------
+// The saved state is also kept as one JSON file in a private GitHub repository, so it follows you
+// between browsers. Reading and writing it needs an access token for that repository, which is
+// pasted into the page once per browser and kept only in that browser (never in a backup file).
+// Without a token the page works as before, saving in this browser only.
+const SYNC = { owner: "rbgirshick", repo: "climbing-weather-state", path: "state.json" };
+const SYNC_SKIP = ["cw:snaps"];   // per-browser forecast snapshots: backed up, but not worth a commit on every page load
+const ls = {
+  get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
+  del: (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+};
+let pushTimer = null, syncBusy = false, syncAgain = false;
+
+// Every change to saved state stamps a revision time and schedules an upload.
+function markDirty() {
+  ls.set("sync:rev", String(Date.now()));
+  ls.set("sync:dirty", "1");
+  if (ls.get("sync:token")) { clearTimeout(pushTimer); pushTimer = setTimeout(syncNow, 1500); }
+}
+
+const toB64 = (str) => {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+const fromB64 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), (ch) => ch.charCodeAt(0)));
+
+function github(method, body, raw) {
+  return fetch(`https://api.github.com/repos/${SYNC.owner}/${SYNC.repo}/contents/${SYNC.path}`, {
+    method, cache: "no-store", body: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: "Bearer " + ls.get("sync:token"), "X-GitHub-Api-Version": "2022-11-28",
+      Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" },
+  });
+}
+const githubError = (r) => new Error(r.status === 401 ? "GitHub rejected the token" :
+  r.status === 403 || r.status === 404 ? "the token cannot reach the state repository" : "GitHub error " + r.status);
+
+async function pullRemote() {
+  const r = await github("GET");
+  if (r.status === 404) return null;   // no state file yet (or no access; the upload that follows will say which)
+  if (!r.ok) throw githubError(r);
+  const meta = await r.json();
+  const text = meta.content ? fromB64(meta.content) : await (await github("GET", null, true)).text();   // files over 1 MB come back without content
+  return { sha: meta.sha, data: JSON.parse(text) };
+}
+
+async function pushLocal(sha) {
+  const rev = +ls.get("sync:rev") || Date.now();
+  const state = savedState();
+  for (const k of SYNC_SKIP) delete state[k];
+  const file = { app: "climbing-weather", version: 3, exported: new Date().toISOString(), rev, state };
+  const body = { message: "Update climbing weather state", content: toB64(JSON.stringify(file, null, 1)) };
+  if (sha) body.sha = sha;
+  const r = await github("PUT", body);
+  if (r.status === 409 || r.status === 422) return false;   // the file changed underneath us: look again
+  if (!r.ok) throw githubError(r);
+  ls.set("sync:rev", String(Math.max(rev, +ls.get("sync:rev") || 0)));
+  if (+ls.get("sync:rev") === rev) ls.del("sync:dirty");
+  ls.set("sync:base", String(rev));
+  return true;
+}
+
+// Replace this browser's state with the copy from GitHub, then start the page again from it.
+function adoptRemote(data) {
+  try {
+    const old = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k.startsWith("cw:") && !SYNC_SKIP.includes(k)) old.push(k);
+    }
+    old.forEach((k) => localStorage.removeItem(k));
+    for (const [k, v] of Object.entries(data.state || {})) {
+      if (k.startsWith("cw:") && !SYNC_SKIP.includes(k)) localStorage.setItem(k, JSON.stringify(v));
+    }
+  } catch (e) { throw new Error("this browser would not save the data"); }
+  ls.set("sync:base", String(data.rev));
+  ls.set("sync:rev", String(data.rev));
+  ls.del("sync:dirty");
+  location.reload();
+}
+
+// Compare with GitHub and move whichever side is newer. `base` is the remote revision this browser
+// last matched; if GitHub has moved on from it, another browser saved something.
+async function syncNow() {
+  if (!ls.get("sync:token")) { showSync(); return; }
+  if (syncBusy) { syncAgain = true; return; }
+  syncBusy = true;
+  showSync("Syncing…");
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const remote = await pullRemote();
+      const dirty = ls.get("sync:dirty") === "1", base = +ls.get("sync:base") || 0, rev = +ls.get("sync:rev") || 0;
+      const theirs = remote ? +remote.data.rev || 0 : 0;
+      if (remote && theirs !== base && !(dirty && rev > theirs)) { adoptRemote(remote.data); return; }
+      if (remote && !dirty) break;                       // already in step
+      if (await pushLocal(remote && remote.sha)) break;  // upload; on a clash, loop and compare again
+    }
+    showSync("Synced with GitHub at " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".");
+  } catch (e) {
+    showSync("Sync failed: " + e.message + ". Changes are still saved in this browser.");
+  } finally {
+    syncBusy = false;
+    if (syncAgain) { syncAgain = false; syncNow(); }
+  }
+}
+
+function showSync(text) {
+  const on = !!ls.get("sync:token");
+  const msg = document.getElementById("syncmsg");
+  if (!msg) return;
+  msg.textContent = on ? text || "Sync is on." : "Sync is off: changes are saved in this browser only.";
+  document.getElementById("syncbtn").textContent = on ? "Disconnect" : "Set up sync";
+}
+
+let VOTES = store("cw:votes") || {};
+// Votes cast before the sun interactions existed have 7 inputs; the two new ones are products of
+// inputs they already hold (cold x sun, heat x sun), so they are filled in without losing anything.
+for (const v of Object.values(VOTES)) {
+  if (v && Array.isArray(v.x) && v.x.length === 7) v.x.push(v.x[3] * v.x[6], v.x[4] * v.x[6]);
+}
+// Drop anything that isn't a usable vote (for example from a hand-edited or mismatched backup).
+for (const k of Object.keys(VOTES)) {
+  const v = VOTES[k];
+  if (!v || !Array.isArray(v.x) || v.x.length !== NF || !v.x.every(Number.isFinite) || typeof v.up !== "boolean") delete VOTES[k];
+}   // "<cragId>|<date>" -> { x: [features], up: bool, t: ms }
+let SNAPS = store("cw:snaps") || {};   // cragId -> date -> last seen { day, night } forecast
+let MODEL = { g: new Array(NF).fill(0), d: {} };
+let TRAVEL = store("cw:travel") || [];   // crags added from the page: [{ name, lat, lon }]
+const mkRow = (c, travel) => ({ c, id: cragId(c), travel, slots: null, err: null, loading: true });
+let NAMES = store("cw:names") || {};     // renamed built-in crags: cragId -> name
+const ROWS = [...TRAVEL.map((c) => mkRow(c, true)),
+  ...CRAGS.map((c) => mkRow({ ...c, name: NAMES[cragId(c)] || c.name }, false))];
+let EDIT = null;        // { id, value } while a name is being edited
+let RENDERING = false;
+// Apply the saved drag-and-drop order; crags not in it (new ones) keep their place at the end.
+{
+  const order = store("cw:order") || [];
+  const rank = (r) => { const i = order.indexOf(r.id); return i < 0 ? order.length : i; };
+  ROWS.sort((a, b) => rank(a) - rank(b));
+}
+
+// Starting guess per crag: the shared PRIOR with its rain penalties scaled down for sheltered / fast-drying rock.
+const PRIORS = {};
+let EXPO = store("cw:exposure") || {};   // sun exposure changed on the page: cragId -> 0, 0.5 or 1
+const EXPO_LEVELS = [[0, "shaded", "☁"], [0.5, "part sun", "⛅"], [1, "full sun", "☀"]];
+const exposureOf = (row) => (EXPO[row.id] != null ? EXPO[row.id] : row.c.sun != null ? row.c.sun : 0.5);
+function buildPriors() {
+  for (const row of ROWS) {
+    const c = row.c, e = exposureOf(row), w = PRIOR.slice();
+    w[1] *= 1 - (c.shelter || 0);
+    w[2] *= (1 - (c.shelter || 0)) * (1 - (c.fastDry || 0));
+    w[6] = 0.3 + 0.3 * e;   // sun in general matters a little everywhere, more where it reaches the rock
+    w[7] = -PRIOR[3] * e;   // full sun on a full-sun crag cancels the cold penalty; on a shaded crag it does nothing
+    w[8] = -0.8 * e;        // and it doubles the heat penalty
+    PRIORS[row.id] = w;
+  }
+}
+buildPriors();
+const priorFor = (id) => PRIORS[id] || PRIOR;
+
+function cycleExposure(row) {
+  const i = EXPO_LEVELS.findIndex(([v]) => v === exposureOf(row));
+  EXPO[row.id] = EXPO_LEVELS[(i + 1) % EXPO_LEVELS.length][0];
+  store("cw:exposure", EXPO);
+  buildPriors();
+  train();
+  render();
+}
+
+function sunniness(text) {
+  const t = (text || "").toLowerCase();
+  if (/mostly cloudy/.test(t)) return 0.2;
+  if (/partly/.test(t)) return 0.5;
+  if (/mostly (sunny|clear)/.test(t)) return 0.8;
+  if (/sunny|clear/.test(t)) return 1;
+  return 0;
+}
+const pop = (p) => (p && p.probabilityOfPrecipitation && p.probabilityOfPrecipitation.value) || 0;
+
+// Rain input, 0 to 1: the precipitation in the day's driest 5 daylight hours, on a square-root scale so
+// light amounts still count (0.02 in = 0.28, 0.07 in = 0.53, 0.25 in or more = 1).
+// If that amount is unavailable, the NWS rain chance stands in.
+const rainInput = (d, dry) => dry ? Math.min(1, Math.sqrt(dry.amount / 0.25)) : pop(d) / 100;
+
+// Sun, 0 to 1: the clear-sky share of the daylight hours from hourly cloud cover; the one-line
+// forecast description stands in when that is unavailable.
+function sunInput(d, ex) {
+  if (ex && ex.cloud && ex.rise != null && ex.set != null) {
+    const v = ex.cloud.filter((c, h) => c != null && h >= ex.rise && h <= ex.set);
+    if (v.length) return 1 - v.reduce((t, c) => t + c, 0) / v.length / 100;
+  }
+  return sunniness(d.shortForecast);
+}
+
+function features(slot, prev, dry, ex) {
+  const d = slot.day;
+  const before = prev ? Math.max(pop(prev.day), pop(prev.night)) : 0;
+  const wind = Math.max(0, ...(String(d.windSpeed || "").match(/\d+/g) || []).map(Number));
+  const T = d.temperature;
+  const cold = Math.max(0, 50 - T) / 10, hot = Math.max(0, T - 78) / 10, sun = sunInput(d, ex);
+  return [1, rainInput(d, dry), before / 100, cold, hot, wind / 10, sun, cold * sun, hot * sun];
+}
+
+function train() {
+  const votes = Object.entries(VOTES).map(([k, v]) => ({ id: k.split("|")[0], x: v.x, y: v.up ? 1 : 0 }));
+  const g = new Array(NF).fill(0), d = {};
+  for (const v of votes) d[v.id] = d[v.id] || new Array(NF).fill(0);
+  if (votes.length) {
+    let L = Math.max(SHARED_STIFFNESS, CRAG_STIFFNESS);
+    for (const v of votes) L += 0.5 * v.x.reduce((s, a) => s + a * a, 0);
+    const lr = 1 / L;
+    for (let it = 0; it < 3000; it++) {
+      const gg = g.map((w) => SHARED_STIFFNESS * w), gd = {};
+      for (const id in d) gd[id] = d[id].map((w) => CRAG_STIFFNESS * w);
+      for (const v of votes) {
+        let z = 0;
+        const w0 = priorFor(v.id);
+        for (let j = 0; j < NF; j++) z += (w0[j] + g[j] + d[v.id][j]) * v.x[j];
+        const e = 1 / (1 + Math.exp(-z)) - v.y;
+        for (let j = 0; j < NF; j++) { gg[j] += e * v.x[j]; gd[v.id][j] += e * v.x[j]; }
+      }
+      for (let j = 0; j < NF; j++) {
+        g[j] -= lr * gg[j];
+        for (const id in d) d[id][j] -= lr * gd[id][j];
+      }
+    }
+  }
+  MODEL = { g, d };
+}
+
+function predict(id, x) {
+  const d = MODEL.d[id], w0 = priorFor(id);
+  let z = 0;
+  for (let j = 0; j < NF; j++) z += (w0[j] + MODEL.g[j] + (d ? d[j] : 0)) * x[j];
+  return 1 / (1 + Math.exp(-z));
+}
+
+// `raw` is the unprocessed weather behind the vote, kept so that inputs invented later can be
+// worked out for votes already cast.
+function vote(id, date, x, up, raw) {
+  const key = id + "|" + date;
+  if (VOTES[key] && VOTES[key].up === up) delete VOTES[key];
+  else VOTES[key] = { x, up, t: Date.now(), raw };
+  store("cw:votes", VOTES);
+  train();
+  render();
+}
+
+// ---- Forecast data ------------------------------------------------------
+async function getJson(url, tries = 3) {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(url, { headers: { Accept: "application/geo+json" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } catch (e) {
+      if (i >= tries - 1) throw e;
+      await new Promise((res) => setTimeout(res, 800 * (i + 1)));
+    }
+  }
+}
+
+async function forecastFor(c) {
+  const key = `grid:${c.lat},${c.lon}`;
+  let url = store(key);
+  if (url) {
+    try { const fc = await getJson(url, 2); GRID_URL[cragId(c)] = url; return fc; } catch (e) { /* grid may have moved; look it up again */ }
+  }
+  const pt = await getJson(`https://api.weather.gov/points/${c.lat.toFixed(4)},${c.lon.toFixed(4)}`);
+  url = pt.properties.forecast;
+  store(key, url);
+  GRID_URL[cragId(c)] = url;
+  return getJson(url);
+}
+
+// ---- Hourly detail for the popup charts (NWS grid data, the source of weather.gov's hourly graph) ----
+const GRID_URL = {};   // cragId -> forecast URL; the raw hourly grid lives one level up
+const LAYERS = { temp: "temperature", dew: "dewpoint", wind: "windSpeed", gust: "windGust",
+  sky: "skyCover", pop: "probabilityOfPrecipitation", rh: "relativeHumidity", dir: "windDirection" };
+
+async function loadHourly(row, offsetMin) {
+  const base = GRID_URL[row.id];
+  if (!base) return;
+  try {
+    const grid = (await getJson(base.replace(/\/forecast$/, ""), 2)).properties;
+    const out = {};
+    for (const [name, layer] of Object.entries(LAYERS)) {
+      const L = grid[layer];
+      if (!L || !L.values) continue;
+      const conv = /degC/.test(L.uom) ? (v) => v * 9 / 5 + 32 : /km_h/.test(L.uom) ? (v) => v * 0.621371 : (v) => v;
+      for (const { validTime, value } of L.values) {
+        if (value == null) continue;
+        const [start, dur] = validTime.split("/");
+        const m = /P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/.exec(dur) || [];
+        const hours = (+m[1] || 0) * 24 + (+m[2] || 0) || 1;
+        const t0 = Date.parse(start);
+        for (let h = 0; h < hours; h++) {
+          const local = new Date(t0 + h * 3600e3 + offsetMin * 60e3);   // read with UTC getters = crag-local clock
+          const date = local.toISOString().slice(0, 10);
+          const day = out[date] = out[date] || {};
+          (day[name] = day[name] || new Array(24).fill(null))[local.getUTCHours()] = conv(value);
+        }
+      }
+    }
+    row.hourly = out;
+    const pop = $("pop"), info = pop._for && POPS.get(pop._for);
+    if (info && info.row === row) { const cell = pop._for; pop._for = null; showPop(cell); }
+  } catch (e) { /* charts are optional; the popup still shows the text forecast */ }
+}
+
+// Recorded weather for the last two days (Open-Meteo), so "Yesterday" shows what actually happened.
+const WMO = { 0: "Sunny", 1: "Mostly Sunny", 2: "Partly Cloudy", 3: "Cloudy", 45: "Fog", 48: "Freezing Fog",
+  51: "Light Drizzle", 53: "Drizzle", 55: "Drizzle", 56: "Freezing Drizzle", 57: "Freezing Drizzle",
+  61: "Light Rain", 63: "Rain", 65: "Heavy Rain", 66: "Freezing Rain", 67: "Freezing Rain",
+  71: "Light Snow", 73: "Snow", 75: "Heavy Snow", 77: "Snow", 80: "Rain Showers", 81: "Rain Showers", 82: "Heavy Rain Showers",
+  85: "Snow Showers", 86: "Snow Showers", 95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm" };
+
+async function fetchPast(rows) {
+  const q = new URLSearchParams({
+    latitude: rows.map((r) => r.c.lat).join(","), longitude: rows.map((r) => r.c.lon).join(","),
+    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,wind_speed_10m_max,weather_code,sunrise,sunset",
+    hourly: "precipitation,cloud_cover",
+    past_days: "2", forecast_days: String(DAYS), temperature_unit: "fahrenheit", wind_speed_unit: "mph",
+    precipitation_unit: "inch", timezone: "auto",
+  });
+  let data = await getJson("https://api.open-meteo.com/v1/forecast?" + q, 2);
+  if (!Array.isArray(data)) data = [data];
+  const byId = {}, dryById = {}, extraById = {};
+  data.forEach((loc, n) => {
+    dryById[rows[n].id] = driestWindows(loc);
+    extraById[rows[n].id] = hourlyPrecip(loc);
+    const d = loc.daily, out = {};
+    d.time.forEach((date, i) => {
+      if (d.temperature_2m_max[i] == null) return;
+      const hi = Math.round(d.temperature_2m_max[i]), lo = Math.round(d.temperature_2m_min[i]);
+      const inches = d.precipitation_sum[i] || 0, hours = d.precipitation_hours[i] || 0;
+      const wind = Math.round(d.wind_speed_10m_max[i] || 0);
+      out[date] = { recorded: true, day: {
+        name: "Recorded", temperature: hi, low: lo, precipIn: inches, windSpeed: wind + " mph",
+        shortForecast: WMO[d.weather_code[i]] || "—",
+        // Stand-in for "rain chance" so past days feed the same model: 10+ wet hours counts as 100%.
+        probabilityOfPrecipitation: { value: Math.min(100, Math.round(hours * 10)) },
+        detailedForecast: `High ${hi}°, low ${lo}°. ${inches.toFixed(2)} in of precipitation over ${hours} hour${hours === 1 ? "" : "s"}. Wind up to ${wind} mph. (Open-Meteo estimate, not a station reading.)`,
+      } };
+    });
+    byId[rows[n].id] = out;
+  });
+  return { past: byId, dry: dryById, extra: extraById };
+}
+
+// Per day: precipitation for each clock hour (index 0 = midnight to 1am) and sunrise / sunset as decimal hours.
+function hourlyPrecip(loc) {
+  const out = {}, at = {};
+  if (!loc.hourly) return out;
+  const sky = {};
+  loc.hourly.time.forEach((t, i) => { at[t] = loc.hourly.precipitation[i]; if (loc.hourly.cloud_cover) sky[t] = loc.hourly.cloud_cover[i]; });
+  const clock = (iso) => iso ? +iso.slice(11, 13) + +iso.slice(14, 16) / 60 : null;
+  loc.daily.time.forEach((date, i) => {
+    const hours = [], cloud = [];
+    for (let h = 0; h <= 23; h++) cloud.push(sky[`${date}T${String(h).padStart(2, "0")}:00`] ?? null);
+    for (let h = 1; h <= 23; h++) hours.push(at[`${date}T${String(h).padStart(2, "0")}:00`] ?? null);
+    hours.push(at[`${loc.daily.time[i + 1]}T00:00`] ?? null);
+    out[date] = { hours, cloud, rise: clock(loc.daily.sunrise && loc.daily.sunrise[i]), set: clock(loc.daily.sunset && loc.daily.sunset[i]) };
+  });
+  return out;
+}
+
+// For each day, the 5-hour stretch between sunrise and sunset with the least precipitation.
+// Open-Meteo's hourly value at time T is the total for the hour ending at T.
+const WINDOW_HOURS = 5;
+function driestWindows(loc) {
+  const out = {}, hourly = {};
+  if (!loc.hourly || !loc.daily.sunrise) return out;
+  loc.hourly.time.forEach((t, i) => { hourly[t] = loc.hourly.precipitation[i]; });
+  const clock = (iso) => +iso.slice(11, 13) + +iso.slice(14, 16) / 60;
+  const pad = (h) => String(h).padStart(2, "0");
+  loc.daily.time.forEach((date, i) => {
+    if (!loc.daily.sunrise[i] || !loc.daily.sunset[i]) return;
+    const first = Math.ceil(clock(loc.daily.sunrise[i])), last = Math.floor(clock(loc.daily.sunset[i])) - WINDOW_HOURS;
+    let best = null;
+    for (let s = first; s <= last; s++) {
+      let sum = 0;
+      for (let h = s + 1; h <= s + WINDOW_HOURS; h++) {
+        const v = hourly[`${date}T${pad(h)}:00`];
+        if (v == null) { sum = null; break; }
+        sum += v;
+      }
+      if (sum != null && (!best || sum < best.amount - 1e-9)) best = { amount: sum, start: s, end: s + WINDOW_HOURS };
+    }
+    if (best) out[date] = best;
+  });
+  return out;
+}
+const hourLabel = (h) => (h % 12 || 12) + (h % 24 < 12 ? "am" : "pm");
+const compass = (deg) => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(deg / 22.5) % 16];
+const inches = (x) => (x < 0.005 ? "0" : x.toFixed(2)) + " in";
+
+const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+// Group the half-day periods into calendar days. A night period belongs to the day it follows.
+function byDay(periods) {
+  const days = new Map();
+  for (const p of periods) {
+    const d = new Date(p.startTime.slice(0, 19)); // forecast-local wall clock
+    if (!p.isDaytime && d.getHours() < 6) d.setDate(d.getDate() - 1);
+    const k = ymd(d);
+    if (!days.has(k)) days.set(k, {});
+    days.get(k)[p.isDaytime ? "day" : "night"] = p;
+  }
+  return days;
+}
+
+// Day keys from two days ago (kept only for "rain the day before") through the forecast window.
+function dayKeys() {
+  const out = [];
+  const d = new Date();
+  d.setDate(d.getDate() - 2);
+  for (let i = -2; i < DAYS; i++) {
+    out.push({
+      key: ymd(d), offset: i,
+      dow: i === -1 ? "Yesterday" : i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "long" }),
+      date: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+      weekend: d.getDay() === 0 || d.getDay() === 6,
+    });
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+let KEYS = dayKeys();
+
+const trim = (p) => p && {
+  name: p.name, temperature: p.temperature, windSpeed: p.windSpeed, shortForecast: p.shortForecast,
+  detailedForecast: p.detailedForecast, probabilityOfPrecipitation: { value: pop(p) },
+};
+
+// Merge the live forecast with what this page saw earlier, so a day stays visible (and votable)
+// after the weather service drops it from the forecast.
+function buildSlots(id, live, past) {
+  const snaps = SNAPS[id] = SNAPS[id] || {};
+  const slots = {};
+  for (const k of KEYS) {
+    if (k.offset < 0 && past && past[k.key]) { slots[k.key] = past[k.key]; continue; }
+    const l = live.get(k.key) || {}, s = snaps[k.key] || {};
+    const slot = { day: trim(l.day) || s.day, night: trim(l.night) || s.night };
+    if (slot.day || slot.night) { slots[k.key] = slot; snaps[k.key] = slot; }
+  }
+  for (const k of Object.keys(snaps)) if (k < KEYS[0].key) delete snaps[k];
+  return slots;
+}
+
+// ---- Rendering ----------------------------------------------------------
+function emoji(text) {
+  const t = text.toLowerCase();
+  if (/thunder/.test(t)) return "⛈️";
+  if (/snow|sleet|flurr|wintry|ice|freezing/.test(t)) return /rain/.test(t) ? "🌨️" : "❄️";
+  if (/rain|shower|drizzle/.test(t)) return /chance|slight|isolated|scattered/.test(t) ? "🌦️" : "🌧️";
+  if (/fog|haze|smoke/.test(t)) return "🌫️";
+  if (/mostly sunny|partly cloudy|partly sunny|mostly clear/.test(t)) return "⛅";
+  if (/cloud|overcast/.test(t)) return "☁️";
+  if (/sunny|clear/.test(t)) return "☀️";
+  if (/wind|breez/.test(t)) return "💨";
+  return "·";
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+const POPS = new WeakMap();   // card element -> content for its hover popup
+
+function dayCell(row, key, slot, prev) {
+  const td = el("td", "day");
+  const cell = el("div", "cell");
+  td.append(cell);
+  if (!slot) return td;
+  const main = slot.day || slot.night;
+
+  const top = el("div", "top");
+  const temp = el("span", "temp");
+  if (slot.day) temp.append(slot.day.temperature + "°");
+  const low = slot.night ? slot.night.temperature : main.low;
+  if (low != null) temp.append(el("span", "lo", (slot.day ? " / " : "low ") + low + "°"));
+  top.append(temp, el("span", "icon", emoji(main.shortForecast)));
+
+  const wind = (main.windSpeed || "").replace(" to ", "–");
+  const wet = main.precipIn != null ? main.precipIn.toFixed(2) + " in" : pop(main) + "%";
+  const meta = el("div", "meta");
+  meta.append(el("span", "", `💧 ${wet}`));
+  if (wind) {
+    const w = el("span", "", wind.replace(/\s*mph$/, ""));
+    w.append(el("span", "u", " mph"));   // unit is dropped on narrow cards so rain and wind stay on one line
+    meta.append(w);
+  }
+  const short = el("div", "short");
+  const dry = slot.day && row.dry && row.dry[key];
+  if (dry) short.append(el("b", "", inches(dry.amount)), " ");
+  short.append((slot.day ? "" : "Night: ") + main.shortForecast);
+  cell.append(top, meta, short);
+  const day = KEYS.find((k) => k.key === key);
+  const info = {
+    row, key, recorded: !!slot.recorded,
+    title: `${row.c.name}, ${day ? `${day.dow} ${day.date}` : key}`,
+    rating: null,
+    dry: dry ? `Driest ${WINDOW_HOURS} daylight hours: ${inches(dry.amount)} of precipitation, ${hourLabel(dry.start)}–${hourLabel(dry.end)}` : null,
+    parts: [slot.day, slot.night].filter(Boolean).map((p) => ({ name: p.name, text: p.detailedForecast })),
+  };
+  // Day label inside the card, shown only in the phone layout where there is no column header.
+  if (day) cell.prepend(el("div", "dl", day.offset <= 0 ? day.dow : `${day.dow.slice(0, 3)} ${day.date.replace(/^\D+/, "")}`));
+  POPS.set(cell, info);
+  cell.dataset.pid = row.id + "|" + key;
+
+  if (slot.day) {
+    const ex = row.extra && row.extra[key];
+    const x = features(slot, prev, dry, ex);
+    const r1 = (a) => (a ? a.map((v) => (v == null ? null : Math.round(v * 10) / 10)) : null);
+    const hourly = row.hourly && row.hourly[key];
+    const rawNow = () => ({
+      v: 1, recorded: !!slot.recorded, high: slot.day.temperature, low: slot.night ? slot.night.temperature : slot.day.low,
+      rainChance: pop(slot.day), wind: slot.day.windSpeed, description: slot.day.shortForecast,
+      rainChanceDayBefore: prev ? Math.max(pop(prev.day), pop(prev.night)) : null,
+      driest: dry ? { amount: dry.amount, start: dry.start, end: dry.end } : null,
+      sunrise: ex ? ex.rise : null, sunset: ex ? ex.set : null,
+      precipByHour: ex ? ex.hours : null, cloudByHour: ex ? ex.cloud : null,
+      nwsByHour: hourly ? Object.fromEntries(Object.entries(hourly).map(([k, a]) => [k, r1(a)])) : null,
+      exposure: exposureOf(row), shelter: row.c.shelter || 0, fastDry: row.c.fastDry || 0,
+    });
+    const p = predict(row.id, x);
+    const mine = VOTES[row.id + "|" + key];
+    cell.classList.add("rated", "r" + Math.min(5, 1 + Math.floor(p * 5)));   // five 20-point bands
+    cell.style.setProperty("--p", Math.round(p * 100) + "%");
+    const foot = el("div", "foot");
+    const score = el("span", "score", Math.round(p * 100) + "%");
+    score.append(el("span", "w", " good"));
+    foot.append(score);
+    const btns = el("span", "votes");
+    for (const up of [true, false]) {
+      const b = el("button", "vote", up ? "👍" : "👎");
+      b.type = "button";
+      const on = !!mine && mine.up === up;
+      b.setAttribute("aria-pressed", on);
+      b.dataset.tip = up ? "Good for climbing" : "Bad for climbing";
+      b.setAttribute("aria-label", b.dataset.tip);
+      b.addEventListener("click", () => vote(row.id, key, x, up, rawNow()));
+      btns.append(b);
+    }
+    foot.append(btns);
+    cell.append(foot);
+    info.rating = `${slot.recorded ? "Rated" : "Predicted"} ${Math.round(p * 100)}% good` + (mine ? `, you voted ${mine.up ? "👍" : "👎"}` : "");
+    info.band = "r" + Math.min(5, 1 + Math.floor(p * 5));
+  }
+  return td;
+}
+
+function render() {
+  const shown = KEYS.filter((k) => k.offset >= -1);
+  const headCells = () => [el("th", "name", "Crag"),
+    ...shown.map((k) => {
+      const th = el("th", (k.weekend ? "weekend" : "") + (k.offset < 0 ? " past" : "") + (k.offset === 0 ? " today" : ""));
+      th.append(el("span", "dow", k.dow), el("span", "dt", k.date));
+      return th;
+    })];
+  const rowEl = (row) => {
+    const tr = el("tr", row.travel ? "travel" : "");
+    tr.dataset.id = row.id;
+    const th = el("th", "name");
+    if (EDIT && EDIT.id === row.id) {
+      const inp = el("input", "rename");
+      inp.value = EDIT.value;
+      inp.setAttribute("aria-label", "Crag name");
+      const track = () => { if (EDIT) { EDIT.value = inp.value; EDIT.caret = inp.selectionStart; } };
+      inp.addEventListener("input", track);
+      inp.addEventListener("keyup", track);
+      inp.addEventListener("click", track);
+      inp.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") finishRename(true);
+        else if (ev.key === "Escape") finishRename(false);
+      });
+      inp.addEventListener("blur", () => { if (!RENDERING) finishRename(true); });
+      th.append(inp, el("small", "hint", "Enter saves, Esc cancels"));
+    } else {
+    const grip = el("span", "grip", "⠿");
+    grip.draggable = true;
+    grip.title = "Drag to reorder";
+    const a = el("a", "", row.c.name);
+    a.href = pageUrl(row.c);
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.draggable = false;
+    a.title = row.c.name;
+    th.append(grip, a);
+    if (row.travel) {
+      const rm = el("button", "rm", "×");
+      rm.type = "button";
+      rm.title = "Remove from Travel Crags";
+      rm.setAttribute("aria-label", "Remove " + row.c.name);
+      rm.addEventListener("click", () => removeTravel(row.id));
+      th.append(rm);
+    }
+    const n = Object.keys(VOTES).filter((k) => k.startsWith(row.id + "|")).length;
+    const sub = el("small", "", n === 1 ? "1 vote" : n + " votes");
+    const ren = el("button", "ren", "rename");
+    ren.type = "button";
+    ren.setAttribute("aria-label", "Rename " + row.c.name);
+    ren.addEventListener("click", () => startRename(row));
+    sub.append(ren);
+    const lvl = EXPO_LEVELS.find(([v]) => v === exposureOf(row)) || EXPO_LEVELS[1];
+    const expo = el("button", "expo", `${lvl[2]} ${lvl[1]}`);
+    expo.type = "button";
+    expo.title = "Sun exposure. Click to change: shaded, part sun, full sun.";
+    expo.setAttribute("aria-label", `Sun exposure for ${row.c.name}: ${lvl[1]}. Click to change.`);
+    expo.addEventListener("click", () => cycleExposure(row));
+    th.append(sub, expo);
+    }
+    tr.append(th);
+    if (row.slots) {
+      shown.forEach((k) => {
+        const i = KEYS.indexOf(k);
+        const td = dayCell(row, k.key, row.slots[k.key], row.slots[KEYS[i - 1].key]);
+        if (k.offset < 0) td.classList.add("past");
+        tr.append(td);
+      });
+    } else {
+      const msg = el("td", "msg", row.loading ? "Loading…" : "Forecast unavailable (" + row.err + "). The link still works; try Refresh.");
+      msg.colSpan = shown.length;
+      tr.append(msg);
+    }
+    return tr;
+  };
+  const travel = ROWS.filter((r) => r.travel);
+  // Phone layout: each row scrolls sideways. Keep its position across rebuilds; a new row starts at Today.
+  const scrolls = {};
+  document.querySelectorAll("tbody tr").forEach((tr) => { if (tr.querySelector("td.day")) scrolls[tr.dataset.id] = tr.scrollLeft; });
+  RENDERING = true;   // rebuilding the rows must not count as leaving the rename box
+  $("head").replaceChildren(...headCells());
+  $("rows").replaceChildren(...ROWS.filter((r) => !r.travel).map(rowEl));
+  $("thead").replaceChildren(...headCells());
+  $("trows").replaceChildren(...travel.map(rowEl));
+  RENDERING = false;
+  if (window.matchMedia("(max-width: 720px)").matches) {
+    document.querySelectorAll("tbody tr").forEach((tr) => {
+      const first = tr.querySelector("td.day");
+      tr.scrollLeft = scrolls[tr.dataset.id] != null ? scrolls[tr.dataset.id] : first ? first.offsetWidth : 0;
+    });
+  }
+  const box = EDIT && document.querySelector("input.rename");
+  if (box && document.activeElement !== box) {
+    const at = EDIT.caret;
+    box.focus();
+    if (at == null) box.select(); else box.setSelectionRange(at, at);
+  }
+  $("twrap").hidden = travel.length === 0;
+  $("tcount").textContent = travel.length ? `(${travel.length})` : "";
+  const n = Object.keys(VOTES).length;
+  $("votecount").textContent = n === 0 ? "No votes yet, so ratings are the starting guess." : `Ratings tuned by ${n} vote${n === 1 ? "" : "s"}.`;
+  restorePin();
+}
+
+// ---- Renaming -----------------------------------------------------------
+function startRename(row) {
+  EDIT = { id: row.id, value: row.c.name, caret: null };
+  render();
+}
+
+function finishRename(save) {
+  if (!EDIT) return;
+  const { id, value } = EDIT;
+  EDIT = null;
+  const row = ROWS.find((r) => r.id === id), name = value.trim();
+  if (save && row && name && name !== row.c.name) {
+    row.c.name = name;
+    if (row.travel) saveTravel();
+    else { NAMES[id] = name; store("cw:names", NAMES); }
+  }
+  render();
+}
+
+async function loadRows(rows) {
+  if (!rows.length) return;
+  const pastReq = fetchPast(rows).catch(() => null);
+  await Promise.all(rows.map(async (row) => {
+    try {
+      const fc = await forecastFor(row.c);
+      const meteo = await pastReq;
+      row.dry = meteo ? meteo.dry[row.id] : null;
+      row.extra = meteo ? meteo.extra[row.id] : null;
+      const off = /([+-])(\d\d):(\d\d)$/.exec(fc.properties.periods[0].startTime);
+      loadHourly(row, off ? (off[1] === "-" ? -1 : 1) * (+off[2] * 60 + +off[3]) : 0);
+      row.slots = buildSlots(row.id, byDay(fc.properties.periods), meteo && meteo.past[row.id]);
+      row.err = null;
+    } catch (e) {
+      row.slots = null;
+      row.err = e.message;
+    }
+    row.loading = false;
+    render();
+  }));
+  store("cw:snaps", SNAPS);
+}
+
+async function load() {
+  KEYS = dayKeys();
+  $("status").textContent = "Loading…";
+  for (const row of ROWS) row.loading = true;
+  render();
+  await loadRows(ROWS);
+  const failed = ROWS.filter((r) => r.err).length;
+  const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  $("status").textContent = `Updated ${t}` + (failed ? ` · ${failed} failed` : "");
+}
+
+// ---- Travel crags -------------------------------------------------------
+// Pull coordinates out of a weather.gov forecast link (MapClick.php?lat=..&lon=.., or a "lat,lon" in the URL).
+function parseForecastUrl(text) {
+  let lat, lon;
+  try {
+    const u = new URL(text.trim());
+    if (!/(^|\.)weather\.gov$/.test(u.hostname)) return null;
+    const q = u.searchParams;
+    lat = parseFloat(q.get("lat") || q.get("textField1"));
+    lon = parseFloat(q.get("lon") || q.get("textField2"));
+    if (!isFinite(lat) || !isFinite(lon)) {
+      const m = decodeURIComponent(u.pathname + u.search).match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+      if (m) { lat = +m[1]; lon = +m[2]; }
+    }
+  } catch (e) { return null; }
+  if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { lat: +lat.toFixed(4), lon: +lon.toFixed(4) };
+}
+
+const saveTravel = () => store("cw:travel", ROWS.filter((r) => r.travel).map((r) => r.c));
+
+$("addform").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const msg = $("addmsg");
+  const c = parseForecastUrl($("addurl").value);
+  if (!c) { msg.textContent = "That doesn't look like a weather.gov forecast link with a lat and lon."; return; }
+  const id = cragId(c);
+  const dup = ROWS.find((r) => r.id === id);
+  if (dup) { msg.textContent = `Already listed as ${dup.c.name}.`; return; }
+  c.name = $("addname").value.trim();
+  if (!c.name) {
+    msg.textContent = "Looking up the place name…";
+    try {
+      const pt = await getJson(`https://api.weather.gov/points/${c.lat},${c.lon}`, 2);
+      const near = pt.properties.relativeLocation.properties;
+      c.name = `${near.city}, ${near.state}`;
+      store(`grid:${c.lat},${c.lon}`, pt.properties.forecast);
+    } catch (e) {
+      c.name = `${c.lat}, ${c.lon}`;
+    }
+  }
+  const row = mkRow(c, true);
+  ROWS.push(row);
+  buildPriors();
+  saveTravel();
+  $("addurl").value = "";
+  $("addname").value = "";
+  msg.textContent = `Added ${c.name}.`;
+  render();
+  loadRows([row]);
+});
+
+function removeTravel(id) {
+  const i = ROWS.findIndex((r) => r.id === id && r.travel);
+  if (i < 0) return;
+  const name = ROWS[i].c.name;
+  ROWS.splice(i, 1);
+  saveTravel();
+  $("addmsg").textContent = `Removed ${name}. Its votes are kept in case you add it back.`;
+  render();
+}
+
+// Remember whether the Travel Crags section is open.
+{
+  const open = store("cw:travelOpen");
+  $("travel").open = open === null ? true : !!open;
+  $("travel").addEventListener("toggle", () => store("cw:travelOpen", $("travel").open));
+}
+
+// ---- Backup and restore ---------------------------------------------------
+// The backup is every saved value whose key starts with "cw:" (see store() above), so state added
+// later is included automatically as long as it is saved under a "cw:" key.
+const STATE_PREFIX = "cw:";
+function savedState() {
+  const state = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k.startsWith(STATE_PREFIX)) continue;
+      const raw = localStorage.getItem(k);
+      try { state[k] = JSON.parse(raw); } catch (e) { state[k] = raw; }
+    }
+  } catch (e) { /* storage unavailable */ }
+  return state;
+}
+
+$("export").addEventListener("click", () => {
+  const backup = { app: "climbing-weather", version: 3, exported: new Date().toISOString(), state: savedState() };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], { type: "application/json" }));
+  a.download = `climbing-weather-backup-${ymd(new Date())}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// Read a backup file into { state, exact }. Full backups restore exactly (everything saved is replaced);
+// the two older formats only carried votes, or votes and travel crags, so only those are replaced.
+function readBackup(data) {
+  if (data && data.app === "climbing-weather" && data.state && typeof data.state === "object") {
+    const state = {};
+    for (const [k, v] of Object.entries(data.state)) if (k.startsWith(STATE_PREFIX)) state[k] = v;
+    return { state, exact: true, exported: data.exported };
+  }
+  if (data && (Array.isArray(data.travel) || (data.votes && typeof data.votes === "object"))) {
+    const state = { "cw:votes": data.votes || {} };
+    if (Array.isArray(data.travel)) state["cw:travel"] = data.travel;
+    return { state, exact: false };
+  }
+  if (data && typeof data === "object" && Object.values(data).every((v) => v && Array.isArray(v.x))) {
+    return { state: { "cw:votes": data }, exact: false };
+  }
+  return null;
+}
+
+let PENDING = null;   // backup waiting for the Replace / Cancel answer
+$("import").addEventListener("click", () => $("importfile").click());
+$("importfile").addEventListener("change", async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  let backup = null;
+  try { backup = readBackup(JSON.parse(await file.text())); } catch (e) { /* not JSON */ }
+  if (!backup) {
+    PENDING = null;
+    $("restorebar").hidden = true;
+    $("status").textContent = "Restore failed: not a backup file from this page";
+    return;
+  }
+  PENDING = backup;
+  const n = Object.keys(backup.state["cw:votes"] || {}).length, t = (backup.state["cw:travel"] || []).length;
+  const when = backup.exported ? " from " + new Date(backup.exported).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+  $("restoremsg").textContent = (backup.exact
+    ? `Replace everything saved on this page with the backup${when}`
+    : "This is an older backup. Replace your votes" + (backup.state["cw:travel"] ? " and travel crags" : "") + " with it") +
+    ` (${n} vote${n === 1 ? "" : "s"}, ${t} travel crag${t === 1 ? "" : "s"})?`;
+  $("restorebar").hidden = false;
+});
+$("restoreno").addEventListener("click", () => { PENDING = null; $("restorebar").hidden = true; });
+$("restoreyes").addEventListener("click", () => {
+  if (!PENDING) return;
+  try {
+    if (PENDING.exact) {
+      const old = [];
+      for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(STATE_PREFIX)) old.push(localStorage.key(i));
+      old.forEach((k) => localStorage.removeItem(k));
+    }
+    for (const [k, v] of Object.entries(PENDING.state)) localStorage.setItem(k, JSON.stringify(v));
+  } catch (e) {
+    $("status").textContent = "Restore failed: this browser would not save the data";
+    return;
+  }
+  ls.set("sync:rev", String(Date.now()));   // a restore is a change like any other, so it syncs
+  ls.set("sync:dirty", "1");
+  location.reload();   // start again from the restored state
+});
+
+// Drag a row by its grip to reorder the crags; the order is remembered in this browser.
+let dragId = null;
+const sameGroup = (tr) => { const a = ROWS.find((r) => r.id === dragId), b = ROWS.find((r) => r.id === tr.dataset.id); return !!a && !!b && a.travel === b.travel; };
+const clearDrop = () => document.querySelectorAll("tr.drop-before, tr.drop-after").forEach((t) => t.classList.remove("drop-before", "drop-after"));
+for (const tb of [$("rows"), $("trows")]) tb.addEventListener("dragstart", (ev) => {
+  const grip = ev.target.closest && ev.target.closest(".grip");
+  if (!grip) { ev.preventDefault(); return; }
+  const tr = grip.closest("tr");
+  dragId = tr.dataset.id;
+  if (ev.dataTransfer) {
+    ev.dataTransfer.effectAllowed = "move";
+    ev.dataTransfer.setData("text/plain", dragId);
+    ev.dataTransfer.setDragImage(tr, 12, 20);
+  }
+  setTimeout(() => tr.classList.add("dragging"), 0);
+});
+for (const tb of [$("rows"), $("trows")]) tb.addEventListener("dragover", (ev) => {
+  const tr = ev.target.closest && ev.target.closest("tr");
+  if (!dragId || !tr || !sameGroup(tr)) return;
+  ev.preventDefault();
+  clearDrop();
+  if (tr.dataset.id === dragId) return;
+  const r = tr.getBoundingClientRect();
+  tr.classList.add(ev.clientY < r.top + r.height / 2 ? "drop-before" : "drop-after");
+});
+for (const tb of [$("rows"), $("trows")]) tb.addEventListener("drop", (ev) => {
+  const tr = ev.target.closest && ev.target.closest("tr");
+  if (!dragId || !tr || !sameGroup(tr)) return;
+  ev.preventDefault();
+  if (tr.dataset.id !== dragId) {
+    const r = tr.getBoundingClientRect();
+    const after = ev.clientY >= r.top + r.height / 2;
+    const moved = ROWS.splice(ROWS.findIndex((x) => x.id === dragId), 1)[0];
+    ROWS.splice(ROWS.findIndex((x) => x.id === tr.dataset.id) + (after ? 1 : 0), 0, moved);
+    store("cw:order", ROWS.map((x) => x.id));
+  }
+  dragId = null;
+  render();
+});
+for (const tb of [$("rows"), $("trows")]) tb.addEventListener("dragend", () => { dragId = null; clearDrop(); document.querySelectorAll("tr.dragging").forEach((t) => t.classList.remove("dragging")); });
+
+// ---- Popup charts: one day, midnight to midnight, on a shared hour axis ----
+const SVGNS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+const CW = 344, PL = 30, PR = 8, PH = 46;
+const xAt = (h) => PL + (CW - PL - PR) * h / 24;
+
+// Shared frame: night shading, hour gridlines, y gridlines with labels, optional hour labels.
+// `top` leaves room above the plot (the wind chart puts direction arrows there).
+function chartFrame(lo, hi, fmt, sun, hourLabels, top = 6) {
+  const H = top + PH + (hourLabels ? 13 : 3);
+  const root = svg("svg", { viewBox: `0 0 ${CW} ${H}`, role: "img" });
+  const yAt = (v) => top + PH * (1 - (v - lo) / (hi - lo));
+  root._top = top;
+  if (sun && sun.rise != null && sun.set != null) {
+    root.append(svg("rect", { class: "night", x: xAt(0), y: top, width: xAt(sun.rise) - xAt(0), height: PH }),
+      svg("rect", { class: "night", x: xAt(sun.set), y: top, width: xAt(24) - xAt(sun.set), height: PH }));
+  }
+  for (const h of [6, 12, 18]) {
+    root.append(svg("line", { class: "grid", x1: xAt(h), x2: xAt(h), y1: top, y2: top + PH }));
+    if (hourLabels) root.append(svg("text", { class: "ax", x: xAt(h), y: H - 2, "text-anchor": "middle" }, hourLabel(h)));
+  }
+  for (const v of [lo, (lo + hi) / 2, hi]) {
+    root.append(svg("line", { class: v === lo ? "base" : "grid", x1: xAt(0), x2: xAt(24), y1: yAt(v), y2: yAt(v) }),
+      svg("text", { class: "ax", x: PL - 5, y: yAt(v) + 3.5, "text-anchor": "end" }, fmt(v)));
+  }
+  return { root, yAt };
+}
+
+function chartBlock(title, legend, root) {
+  const box = el("div", "ch"), head = el("div", "chh");
+  head.append(el("span", "cht", title));
+  for (const [cls, name] of legend) {
+    const item = el("span", "chl");
+    if (cls) item.append(el("i", cls));
+    item.append(name);
+    head.append(item);
+  }
+  box.append(head, root);
+  return box;
+}
+
+// opts.dir: hourly wind direction in degrees (where the wind comes from), drawn as arrows every 3 hours.
+function lineChart(title, series, lo, hi, fmt, sun, opts = {}) {
+  const dir = opts.dir && opts.dir.some((v) => v != null) ? opts.dir : null;
+  const { root, yAt } = chartFrame(lo, hi, fmt, sun, false, dir ? 19 : 6);
+  const clamp = (v) => yAt(Math.max(lo, Math.min(hi, v)));
+  series.forEach(([name, values], n) => {
+    let d = "", pen = false;
+    values.forEach((v, h) => {
+      if (v == null) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${xAt(h).toFixed(1)} ${clamp(v).toFixed(1)}`;
+      pen = true;
+    });
+    if (d) root.append(svg("path", { class: "ln c" + (n + 1), d }));
+  });
+  if (dir) {
+    for (let h = 0; h < 24; h += 3) {
+      if (dir[h] == null) continue;
+      // The arrow points the way the wind is blowing, so it is turned 180° from the "from" bearing.
+      root.append(svg("path", { class: "arw", d: "M0 4.5V-4.5M-2.7 -1.5L0 -4.5L2.7 -1.5",
+        transform: `translate(${xAt(h).toFixed(1)} 8) rotate(${(dir[h] + 180) % 360})` }));
+    }
+  }
+  root._lines = { series, y: clamp };
+  const legend = series.length > 1 ? series.map(([name], n) => ["c" + (n + 1), name]) : [];
+  if (dir) legend.push([null, "↑ arrows point downwind"]);
+  return chartBlock(title, legend, root);
+}
+
+function dayCharts(info) {
+  const out = [];
+  const hr = info.row.hourly && info.row.hourly[info.key];
+  const ex = info.row.extra && info.row.extra[info.key];
+  const dry = info.row.dry && info.row.dry[info.key];
+  const has = (k) => hr && hr[k] && hr[k].some((v) => v != null);
+  const span = (keys, step, floor) => {
+    const all = keys.flatMap((k) => (hr[k] || []).filter((v) => v != null));
+    let lo = Math.floor(Math.min(...all) / step) * step, hi = Math.ceil(Math.max(...all) / step) * step;
+    if (floor != null) lo = floor;
+    if (hi - lo < 2 * step) hi = lo + 2 * step;
+    if (((hi - lo) / step) % 2) hi += step;   // even number of steps, so the middle gridline is a round value
+    return [lo, hi];
+  };
+  if (has("temp")) {
+    const keys = has("dew") ? ["temp", "dew"] : ["temp"];
+    const [lo, hi] = span(keys, 5);
+    out.push(lineChart("Temperature °F", keys.map((k) => [k === "temp" ? "Temperature" : "Dewpoint", hr[k]]), lo, hi, (v) => Math.round(v) + "°", ex));
+  }
+  if (has("wind")) {
+    const keys = has("gust") ? ["wind", "gust"] : ["wind"];
+    const [lo, hi] = span(keys, 5, 0);
+    out.push(lineChart("Wind mph", keys.map((k) => [k === "wind" ? "Wind" : "Gusts", hr[k]]), lo, hi, (v) => String(Math.round(v)), ex, { dir: hr.dir }));
+  }
+  if (has("pop") || has("sky") || has("rh")) {
+    const keys = ["pop", "sky", "rh"].filter(has);
+    const names = { pop: "Rain chance", sky: "Cloud cover", rh: "Humidity" };
+    out.push(lineChart("Percent", keys.map((k) => [names[k], hr[k]]), 0, 100, (v) => Math.round(v) + "%", ex));
+  }
+  if (ex && ex.hours.some((v) => v != null)) {
+    const hi = Math.max(0.1, Math.ceil(Math.max(...ex.hours.map((v) => v || 0)) * 10) / 10);
+    const { root, yAt } = chartFrame(0, hi, (v) => v.toFixed(2), ex, true);
+    root._bars = true;
+    if (dry) root.append(svg("rect", { class: "win", x: xAt(dry.start), y: 6, width: xAt(dry.end) - xAt(dry.start), height: PH }));
+    const bw = (xAt(1) - xAt(0)) - 2;
+    ex.hours.forEach((v, h) => {
+      if (!v) return;
+      const y = yAt(Math.min(hi, v)), bh = Math.max(1.5, yAt(0) - y), rr = Math.min(2, bh);
+      root.append(svg("path", { class: "bar", d: `M${xAt(h) + 1} ${yAt(0)}v${-(bh - rr)}q0 ${-rr} ${rr} ${-rr}h${bw - 2 * rr}q${rr} 0 ${rr} ${rr}v${bh - rr}z` }));
+    });
+    const legend = dry ? [["cw", `driest ${WINDOW_HOURS} daylight hours`]] : [];
+    out.push(chartBlock(`Precipitation, inches per hour${info.recorded ? " (recorded)" : ""}`, legend, root));
+  }
+  if (out.length) out.push(el("div", "chn", (hr ? "Hourly lines: NWS. " : "") + "Bars: Open-Meteo. Shaded hours are before sunrise and after sunset."));
+  return out;
+}
+
+// Forecast popup for a card, shown beside it. Hovering shows it; clicking the card pins it open
+// (so the charts can be hovered) until the card is clicked again.
+let PIN = null;   // "<cragId>|<date>" of the pinned card
+
+function showPop(cell, rebuild) {
+  const info = POPS.get(cell), pop = $("pop");
+  if (!info) { pop.classList.remove("on"); return; }
+  if (pop._for !== cell || rebuild) {
+    pop._for = cell;
+    const kids = [el("div", "pt", info.title)];
+    if (PIN) {
+      const close = el("button", "pclose", "Close");
+      close.type = "button";
+      close.addEventListener("click", () => setPin(null));
+      kids.unshift(close);
+    }
+    if (info.rating) kids.push(el("div", "pr " + (info.band || ""), info.rating));
+    if (info.dry) kids.push(el("div", "pd", info.dry));
+    const charts = dayCharts(info);
+    kids.push(...charts);
+    for (const part of info.parts) {
+      const para = el("p");
+      para.append(el("b", "", part.name + " "), part.text);
+      kids.push(para);
+    }
+    const touch = window.matchMedia("(hover: none)").matches;
+    kids.push(el("div", "chn", !PIN
+      ? "Click the card to keep this open" + (charts.length ? " and read values off the charts." : ".")
+      : touch
+        ? (charts.length ? "Touch a chart for that hour's values, or slide sideways across it for ranges and totals over a time window. " : "") + "Use Close, or tap the card again, to dismiss."
+        : "Pinned. " + (charts.length ? "Hover the charts for hourly values, or drag across them for ranges and totals over a time window (click a chart to clear it). " : "") + "Click the card again or press Esc to close."));
+    pop.replaceChildren(...kids);
+    pop.scrollTop = 0;
+    hideVals(true);
+  }
+  pop.classList.toggle("pinned", !!PIN);
+  placePop(cell);
+  pop.classList.add("on");
+}
+
+// Beside the card (right if it fits, else left), kept inside the window.
+function placePop(cell) {
+  const pop = $("pop"), r = cell.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, gap = 8;
+  const right = r.right + gap + w <= window.innerWidth - 8;
+  pop.style.left = Math.max(8, right ? r.right + gap : r.left - gap - w) + "px";
+  pop.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, r.top - 24)) + "px";
+}
+
+function hidePop(force) {
+  if (PIN && !force) return;
+  $("pop").classList.remove("on", "pinned");
+  $("pop")._for = null;
+  hideVals(true);
+}
+
+// Pin the popup to a card, or unpin when given the pinned card again (or nothing).
+function setPin(cell) {
+  document.querySelectorAll(".cell.pinned").forEach((c) => c.classList.remove("pinned"));
+  const id = cell && cell.dataset.pid;
+  if (!id || PIN === id) { PIN = null; hidePop(true); return; }
+  PIN = id;
+  cell.classList.add("pinned");
+  showPop(cell, true);
+}
+
+// The rows are rebuilt on every render, so find the pinned card again afterwards.
+function restorePin() {
+  if (!PIN) return;
+  const cell = [...document.querySelectorAll(".cell")].find((c) => c.dataset.pid === PIN);
+  if (cell) { cell.classList.add("pinned"); showPop(cell, true); }
+  else { PIN = null; hidePop(true); }
+}
+
+// ---- Reading the charts in a pinned popup ----
+// Hovering shows one hour's values with a crosshair on every chart. Dragging selects a window of whole
+// hours and shows ranges for the lines and a total for precipitation; a plain click clears the window.
+let SEL = null;    // { from, to } hours of the selected window
+let DRAG = null;   // { root, a, moved } while the mouse button is down on a chart
+
+const popInfo = () => $("pop")._for && POPS.get($("pop")._for);
+const clearMarks = () => document.querySelectorAll("#pop .cross, #pop .crossb, #pop .mk, #pop .sel").forEach((e) => e.remove());
+
+function hideVals(force) {
+  if ((SEL || DRAG) && !force) return;   // a selection stays up when the mouse wanders off
+  SEL = null;
+  DRAG = null;
+  $("vals").classList.remove("on");
+  clearMarks();
+}
+
+// Mouse position as a (fractional) hour of the day; every chart shares the same hour axis.
+function hourAt(ev, root) {
+  const box = root.getBoundingClientRect();
+  return ((ev.clientX - box.left) * CW / box.width - PL) / (CW - PL - PR) * 24;
+}
+
+function fillVals(title, rows, clientY) {
+  const vals = $("vals"), pop = $("pop");
+  if (!rows.length) { vals.classList.remove("on"); return; }
+  const kids = [el("div", "vh", title)];
+  for (const [cls, name, text] of rows) kids.push(el("i", cls), el("span", "", name), el("b", "", text));
+  vals.replaceChildren(...kids);
+  // Beside the popup rather than over it, so the box never covers the charts being read.
+  const w = vals.offsetWidth, hgt = vals.offsetHeight, pr = pop.getBoundingClientRect();
+  vals.style.left = Math.max(8, pr.right + 8 + w <= window.innerWidth - 8 ? pr.right + 8 : pr.left - 8 - w) + "px";
+  vals.style.top = Math.max(8, Math.min(window.innerHeight - hgt - 8, clientY - hgt / 2)) + "px";
+  vals.classList.add("on");
+}
+
+function showHour(hx, clientY) {
+  const info = popInfo(), pop = $("pop");
+  if (!info) return;
+  const h = Math.max(0, Math.min(23, Math.round(hx)));    // lines are sampled on the hour
+  const hb = Math.max(0, Math.min(23, Math.floor(hx)));   // a bar covers the hour that starts there
+  clearMarks();
+  for (const root of pop.querySelectorAll(".ch svg")) {
+    const top = root._top;
+    if (root._bars) {
+      root.append(svg("rect", { class: "crossb", x: xAt(hb), y: top, width: xAt(1) - xAt(0), height: PH }));
+    } else if (root._lines) {
+      root.append(svg("line", { class: "cross", x1: xAt(h), x2: xAt(h), y1: top, y2: top + PH }));
+      root._lines.series.forEach(([name, values], n) => {
+        if (values[h] != null) root.append(svg("circle", { class: "mk c" + (n + 1), cx: xAt(h), cy: root._lines.y(values[h]), r: 4 }));
+      });
+    }
+  }
+  const hr = info.row.hourly && info.row.hourly[info.key], ex = info.row.extra && info.row.extra[info.key];
+  const at = (k) => (hr && hr[k] && hr[k][h] != null ? hr[k][h] : null);
+  const rows = [];
+  const add = (cls, name, text) => { if (text != null) rows.push([cls, name, text]); };
+  const deg = (k) => (at(k) == null ? null : Math.round(at(k)) + "°");
+  const pct = (k) => (at(k) == null ? null : Math.round(at(k)) + "%");
+  add("c1", "Temperature", deg("temp"));
+  add("c2", "Dewpoint", deg("dew"));
+  add("c1", "Wind", at("wind") == null ? null : Math.round(at("wind")) + " mph" + (at("dir") == null ? "" : " from " + compass(at("dir"))));
+  add("c2", "Gusts", at("gust") == null ? null : Math.round(at("gust")) + " mph");
+  add("c1", "Rain chance", pct("pop"));
+  add("c2", "Cloud cover", pct("sky"));
+  add("c3", "Humidity", pct("rh"));
+  if (ex && ex.hours[hb] != null) add("c1 sq", `Precipitation, ${hourLabel(hb)}–${hourLabel(hb + 1)}`, ex.hours[hb].toFixed(2) + " in");
+  fillVals(hourLabel(h), rows, clientY);
+}
+
+function showRange(a, b, clientY) {
+  const info = popInfo(), pop = $("pop");
+  if (!info) return;
+  const from = Math.max(0, Math.min(23, Math.floor(Math.min(a, b))));
+  const to = Math.max(from + 1, Math.min(24, Math.ceil(Math.max(a, b))));
+  SEL = { from, to };
+  clearMarks();
+  for (const root of pop.querySelectorAll(".ch svg")) {
+    root.append(svg("rect", { class: "sel", x: xAt(from), y: root._top, width: xAt(to) - xAt(from), height: PH }));
+  }
+  const hr = info.row.hourly && info.row.hourly[info.key], ex = info.row.extra && info.row.extra[info.key];
+  // Line values are on the hour, so a 10am-3pm window covers the samples at 10, 11, 12, 1, 2 and 3.
+  const within = (k) => (hr && hr[k] ? hr[k].slice(from, Math.min(23, to) + 1).filter((v) => v != null) : []);
+  const range = (k, unit) => {
+    const v = within(k);
+    if (!v.length) return null;
+    const lo = Math.round(Math.min(...v)), hi = Math.round(Math.max(...v));
+    return (lo === hi ? lo : `${lo}–${hi}`) + unit;
+  };
+  // Typical direction: average the bearings as unit vectors so 350° and 10° average to north, not south.
+  const dirs = within("dir");
+  let from_ = "";
+  if (dirs.length) {
+    const x = dirs.reduce((t, d) => t + Math.sin(d * Math.PI / 180), 0), y = dirs.reduce((t, d) => t + Math.cos(d * Math.PI / 180), 0);
+    from_ = ", mostly from " + compass((Math.atan2(x, y) * 180 / Math.PI + 360) % 360);
+  }
+  const rows = [];
+  const add = (cls, name, text) => { if (text != null) rows.push([cls, name, text]); };
+  add("c1", "Temperature", range("temp", "°"));
+  add("c2", "Dewpoint", range("dew", "°"));
+  add("c1", "Wind", range("wind", " mph") == null ? null : range("wind", " mph") + from_);
+  add("c2", "Gusts", range("gust", " mph"));
+  add("c1", "Rain chance", range("pop", "%"));
+  add("c2", "Cloud cover", range("sky", "%"));
+  add("c3", "Humidity", range("rh", "%"));
+  const wet = ex ? ex.hours.slice(from, to).filter((v) => v != null) : [];
+  if (wet.length) add("c1 sq", "Precipitation, total", wet.reduce((t, v) => t + v, 0).toFixed(2) + " in");
+  const n = to - from;
+  fillVals(`${hourLabel(from)}–${hourLabel(to)}, ${n} hour${n === 1 ? "" : "s"}`, rows, clientY);
+}
+
+// Pointer events cover mouse and touch alike. A finger has no hover, so touching a chart shows that
+// hour straight away, and sliding sideways selects a window.
+$("pop").addEventListener("pointerdown", (ev) => {
+  const root = ev.target.closest && ev.target.closest(".ch svg");
+  if (!root || ev.button !== 0 || !popInfo()) return;
+  if (ev.pointerType === "mouse") ev.preventDefault();   // no text selection while dragging
+  SEL = null;
+  DRAG = { root, a: hourAt(ev, root), moved: false };
+  if (ev.pointerType !== "mouse") showHour(DRAG.a, ev.clientY);
+});
+document.addEventListener("pointercancel", () => { if (DRAG && !DRAG.moved) DRAG = null; else if (DRAG) DRAG = null; });
+document.addEventListener("pointermove", (ev) => {
+  if (!DRAG) return;
+  const b = hourAt(ev, DRAG.root);
+  if (Math.abs(b - DRAG.a) > 0.25) DRAG.moved = true;
+  if (DRAG.moved) showRange(DRAG.a, b, ev.clientY);
+});
+document.addEventListener("pointerup", (ev) => {
+  if (!DRAG) return;
+  const d = DRAG;
+  DRAG = null;
+  if (!d.moved) { SEL = null; showHour(hourAt(ev, d.root), ev.clientY); }   // a plain click clears the window
+});
+$("pop").addEventListener("pointermove", (ev) => {
+  if (DRAG || SEL || ev.pointerType !== "mouse") return;
+  const root = ev.target.closest && ev.target.closest(".ch svg");
+  if (!root || !popInfo()) { hideVals(); return; }
+  const hx = hourAt(ev, root);
+  if (hx < -0.5 || hx > 24.2) { hideVals(); return; }
+  showHour(hx, ev.clientY);
+});
+$("pop").addEventListener("mouseleave", () => hideVals());
+// Touching the popup away from the charts dismisses the values box.
+$("pop").addEventListener("pointerdown", (ev) => {
+  if (ev.pointerType !== "mouse" && !(ev.target.closest && ev.target.closest(".ch svg"))) hideVals(true);
+});
+
+// Instant tooltips for the vote thumbs; anywhere else on a card shows the forecast popup.
+function showTip(ev) {
+  const b = ev.target.closest && ev.target.closest("button.vote");
+  const tip = $("tip");
+  if (!b) {
+    tip.classList.remove("on");
+    if (PIN) return;
+    const cell = ev.type === "mouseover" && ev.target.closest && ev.target.closest(".cell");
+    if (cell) showPop(cell); else hidePop();
+    return;
+  }
+  hidePop();
+  const r = b.getBoundingClientRect();
+  tip.textContent = b.dataset.tip;
+  tip.style.left = Math.min(window.innerWidth - 70, Math.max(70, r.left + r.width / 2)) + "px";
+  tip.style.top = r.top - 6 + "px";
+  tip.classList.add("on");
+}
+const hideTip = () => { $("tip").classList.remove("on"); hidePop(); };
+for (const tb of [$("rows"), $("trows")]) tb.addEventListener("mouseover", showTip);
+for (const tb of [$("rows"), $("trows")]) tb.addEventListener("mouseleave", hideTip);
+for (const tb of [$("rows"), $("trows")]) tb.addEventListener("focusin", showTip);
+for (const tb of [$("rows"), $("trows")]) tb.addEventListener("focusout", hideTip);
+for (const tb of [$("rows"), $("trows")]) tb.addEventListener("click", (ev) => {
+  $("tip").classList.remove("on");
+  if (ev.target.closest("button, a, input")) { hidePop(); return; }   // thumbs, links and the rename box keep their own behaviour
+  const cell = ev.target.closest(".cell");
+  if (cell && POPS.get(cell)) setPin(cell);
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && PIN && !(ev.target.closest && ev.target.closest("input"))) setPin(null);
+});
+window.addEventListener("scroll", () => {
+  $("tip").classList.remove("on");
+  if (PIN && $("pop")._for) placePop($("pop")._for); else hidePop();
+}, true);
+
+// ---- Sync controls ----
+$("syncbtn").addEventListener("click", () => {
+  if (ls.get("sync:token")) {
+    ls.del("sync:token");
+    showSync();
+  } else {
+    $("syncform").hidden = false;
+    $("synctoken").focus();
+  }
+});
+$("synccancel").addEventListener("click", () => { $("syncform").hidden = true; $("synctoken").value = ""; });
+$("syncform").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const token = $("synctoken").value.trim();
+  if (!token) return;
+  ls.set("sync:token", token);
+  $("synctoken").value = "";
+  $("syncform").hidden = true;
+  syncNow();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ls.get("sync:token")) syncNow(); });
+showSync();
+syncNow();
+
+$("refresh").addEventListener("click", load);
+train();
+load();
+</script>
+</body>
+</html>
