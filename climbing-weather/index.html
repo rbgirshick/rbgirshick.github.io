@@ -2033,7 +2033,6 @@ syncNow();
 function showToggles() {
   $("yesterday").setAttribute("aria-pressed", SHOW_YESTERDAY);
   $("editmode").setAttribute("aria-pressed", document.body.classList.contains("editing"));
-  $("editmode").textContent = document.body.classList.contains("editing") ? "Done editing" : "Edit";
 }
 $("yesterday").addEventListener("click", () => {
   SHOW_YESTERDAY = !SHOW_YESTERDAY;
