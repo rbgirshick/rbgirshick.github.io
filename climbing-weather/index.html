@@ -73,17 +73,22 @@
   .addmsg { color: var(--muted); font-size: 13px; }
 
   /* ---- Table ---- */
-  .wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 8px 4px; }
-  table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 930px; table-layout: fixed; }
+  .wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 8px 4px; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
   th, td { padding: 5px 4px; vertical-align: top; }
   tbody tr + tr > * { border-top: 1px solid var(--line); }
   thead th { text-align: left; white-space: nowrap; padding: 12px 6px 8px; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+  /* The day headings stay at the top of the window while their table scrolls underneath. */
+  thead th { position: sticky; top: 0; z-index: 3; background: var(--panel); box-shadow: 0 1px 0 var(--line); }
+  thead th:first-child { border-top-left-radius: 12px; }
+  thead th:last-child { border-top-right-radius: 12px; }
   thead th .dow { display: block; font: 600 16px/1.15 var(--num); color: var(--muted); }
   thead th .dt { display: block; font-size: 11.5px; color: var(--muted); }
   thead th.weekend .dow { color: var(--ink); }
   thead th.today .dow { color: var(--link); }
   thead th.past .dow { font-weight: 500; font-style: italic; }
   thead th.name { font: 600 16px/1.15 var(--num); color: var(--muted); vertical-align: top; }
+  thead th.name.name { z-index: 4; }
   th.name {
     position: sticky; left: 0; background: var(--panel); text-align: left; font-weight: 600;
     padding: 12px 8px; white-space: nowrap; font-size: 15px; z-index: 1; width: 150px;
