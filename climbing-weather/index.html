@@ -337,9 +337,8 @@
   }
   button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   button.vote[aria-pressed="true"] { color: inherit; }
-  /* Outside edit mode the editing controls are put away and the exposure chip is a plain label. */
+  /* Outside edit mode the editing controls are put away. The exposure chip is always usable. */
   body:not(.editing) .grip, body:not(.editing) button.ren, body:not(.editing) .addform, body:not(.editing) #hiddenbar { display: none; }
-  body:not(.editing) button.expo { pointer-events: none; border-color: transparent; padding-left: 0; background: none; }
   /* Voting is part of edit mode too. A vote already cast stays visible as a plain marker. */
   body:not(.editing) button.vote:not([aria-pressed="true"]) { display: none; }
   body:not(.editing) button.vote[aria-pressed="true"] { pointer-events: none; border-color: transparent; background: none; }
@@ -359,7 +358,7 @@
     <a href="https://www.northbendweather.com/" target="_blank" rel="noopener">northbendweather.com ↗</a>
     <span class="toggles">
       <button id="yesterday" type="button" aria-pressed="false" title="Show or hide the Yesterday column">Yesterday</button>
-      <button id="editmode" type="button" aria-pressed="false" title="Show or hide the controls for voting, adding, removing, renaming, reordering and sun exposure">Edit</button>
+      <button id="editmode" type="button" aria-pressed="false" title="Show or hide the controls for voting, adding, removing, renaming and reordering">Edit</button>
       <button id="refresh" type="button">Refresh</button>
     </span>
   </header>
