@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
 <title>Climbing Weather</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CclipPath id='r'%3E%3Crect width='64' height='64' rx='14'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url(%23r)'%3E%3Crect width='64' height='64' fill='%234a9be8'/%3E%3Ccircle cx='47' cy='17' r='9' fill='%23ffd23f'/%3E%3Cpath d='M-4 64 L24 16 L40 42 L47 33 L68 64 Z' fill='%23475560'/%3E%3Cpath d='M24 16 L15.5 30.5 L21 27 L25 32 L29 27 L33.5 31.5 Z' fill='%23ffffff'/%3E%3Cpath d='M40 42 L47 33 L68 64 L53 64 Z' fill='%2337434c'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -20,7 +21,7 @@
     --ui: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
     --num: "Avenir Next Condensed", "Avenir Next", "Arial Narrow", system-ui, sans-serif;
   }
-  @media (prefers-color-scheme: dark) {
+  @media (prefers-color-scheme: dark) and (min-width: 721px) and (hover: hover) {
     :root {
       --bg: #0f1719; --panel: #162124; --ink: #e3ecec; --muted: #8fa1a5; --line: #26353a;
       --link: #63c7cf;
@@ -197,7 +198,7 @@
   #pop p b { font-weight: 600; }
   #pop p { font-size: 12.5px; line-height: 1.4; }
   #pop, #vals { --c1: #257de0; --c2: #f47230; --c3: #00b894; }
-  @media (prefers-color-scheme: dark) { #pop, #vals { --c1: #338ced; --c2: #e76624; --c3: #00a888; } }
+  @media (prefers-color-scheme: dark) and (min-width: 721px) and (hover: hover) { #pop, #vals { --c1: #338ced; --c2: #e76624; --c3: #00a888; } }
   #pop.pinned { pointer-events: auto; max-height: calc(100vh - 16px); overflow-y: auto; border-color: var(--muted); }
   #pop.pinned .ch svg { cursor: crosshair; }
   .cell { cursor: pointer; }
@@ -294,7 +295,7 @@
     thead { display: none; }
     tbody { display: block; }
     tbody tr {
-      display: grid; grid-template-columns: repeat(8, 136px); overflow-x: auto; scroll-snap-type: x proximity;
+      display: grid; grid-template-columns: repeat(var(--cols, 8), 136px); overflow-x: auto; scroll-snap-type: x proximity;
       background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 5px 8px; margin-bottom: 10px;
       scrollbar-width: none; overscroll-behavior-x: contain;
     }
@@ -330,6 +331,13 @@
     #vals { left: 8px !important; right: 8px; top: 8px !important; }
     .pclose { padding: 6px 16px; font-size: 14px; }
   }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  button.vote[aria-pressed="true"] { color: inherit; }
+  /* Outside edit mode the editing controls are put away and the exposure chip is a plain label. */
+  body:not(.editing) .grip, body:not(.editing) button.ren, body:not(.editing) .addform, body:not(.editing) #hiddenbar { display: none; }
+  body:not(.editing) button.expo { pointer-events: none; border-color: transparent; padding-left: 0; background: none; }
+  body:not(.editing) th.name small { margin-left: 0; }
+  body:not(.editing) button.expo { margin-left: 0; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -342,6 +350,8 @@
     </div>
     <span class="spacer"></span>
     <a href="https://www.northbendweather.com/" target="_blank" rel="noopener">northbendweather.com ↗</a>
+    <button id="yesterday" type="button" aria-pressed="false" title="Show or hide the Yesterday column">Yesterday</button>
+    <button id="editmode" type="button" aria-pressed="false" title="Show or hide the controls for adding, removing, renaming, reordering and sun exposure">Edit</button>
     <button id="refresh" type="button">Refresh</button>
   </header>
 
@@ -506,7 +516,8 @@ const NF = PRIOR.length;
 const SHARED_STIFFNESS = 2;   // higher = a vote at one crag affects the others less
 const CRAG_STIFFNESS = 1;     // higher = each crag needs more votes to move off the shared guess
 
-const DAYS = 7;               // forecast days shown, after a "Yesterday" column
+const DAYS = 8;               // forecast days shown, starting today; "Yesterday" is an optional extra column
+let SHOW_YESTERDAY = !!store("cw:showYesterday");
 const $ = (id) => document.getElementById(id);
 // The three crag tables. Each has its own saved list of crags added on the page, and remembers
 // whether it is open; `open` is the state before that has ever been changed.
@@ -1023,13 +1034,16 @@ const trim = (p) => p && {
 
 // Merge the live forecast with what this page saw earlier, so a day stays visible (and votable)
 // after the weather service drops it from the forecast.
-function buildSlots(id, live, past) {
+// `om` is Open-Meteo's version of each day. It fills in a day NWS has no daytime forecast for, which
+// is normally the eighth day, since the NWS forecast runs seven.
+function buildSlots(id, live, past, om) {
   const snaps = SNAPS[id] = SNAPS[id] || {};
   const slots = {};
   for (const k of KEYS) {
     if (k.offset < 0 && past && past[k.key]) { slots[k.key] = past[k.key]; continue; }
     const l = live.get(k.key) || {}, s = snaps[k.key] || {};
     const slot = { day: trim(l.day) || s.day, night: trim(l.night) || s.night };
+    if (!slot.day && k.offset >= 0 && om && om[k.key]) slot.day = trim(om[k.key].day);
     if (slot.day || slot.night) { slots[k.key] = slot; snaps[k.key] = slot; }
   }
   for (const k of Object.keys(snaps)) if (k < KEYS[0].key) delete snaps[k];
@@ -1144,7 +1158,8 @@ function dayCell(row, key, slot, prev) {
 }
 
 function render() {
-  const shown = KEYS.filter((k) => k.offset >= -1);
+  const shown = KEYS.filter((k) => k.offset >= (SHOW_YESTERDAY ? -1 : 0));
+  document.documentElement.style.setProperty("--cols", shown.length);
   const headCells = () => [el("th", "name", "Crag"),
     ...shown.map((k) => {
       const th = el("th", (k.weekend ? "weekend" : "") + (k.offset < 0 ? " past" : "") + (k.offset === 0 ? " today" : ""));
@@ -1231,7 +1246,7 @@ function render() {
   if (window.matchMedia("(max-width: 720px)").matches) {
     document.querySelectorAll("tbody tr").forEach((tr) => {
       const first = tr.querySelector("td.day");
-      tr.scrollLeft = scrolls[tr.dataset.id] != null ? scrolls[tr.dataset.id] : first ? first.offsetWidth : 0;
+      tr.scrollLeft = scrolls[tr.dataset.id] != null ? scrolls[tr.dataset.id] : first && SHOW_YESTERDAY ? first.offsetWidth : 0;
     });
   }
   const box = EDIT && document.querySelector("input.rename");
@@ -1294,7 +1309,7 @@ async function loadRows(rows) {
       if (fc) {
         const off = /([+-])(\d\d):(\d\d)$/.exec(fc.properties.periods[0].startTime);
         loadHourly(row, off ? (off[1] === "-" ? -1 : 1) * (+off[2] * 60 + +off[3]) : 0);
-        row.slots = buildSlots(row.id, byDay(fc.properties.periods), meteo && meteo.past[row.id]);
+        row.slots = buildSlots(row.id, byDay(fc.properties.periods), meteo && meteo.past[row.id], meteo && meteo.om[row.id] && meteo.om[row.id].slots);
       } else {
         if (!meteo || !meteo.om[row.id]) throw new Error("no forecast source answered for this location");
         row.slots = buildSlots(row.id, new Map(Object.entries(meteo.om[row.id].slots)), meteo.past[row.id]);
@@ -2004,6 +2019,26 @@ $("syncform").addEventListener("submit", (ev) => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden && ls.get("sync:token")) syncNow(); });
 showSync();
 syncNow();
+
+// ---- Header toggles ----
+function showToggles() {
+  $("yesterday").setAttribute("aria-pressed", SHOW_YESTERDAY);
+  $("editmode").setAttribute("aria-pressed", document.body.classList.contains("editing"));
+  $("editmode").textContent = document.body.classList.contains("editing") ? "Done editing" : "Edit";
+}
+$("yesterday").addEventListener("click", () => {
+  SHOW_YESTERDAY = !SHOW_YESTERDAY;
+  store("cw:showYesterday", SHOW_YESTERDAY);
+  showToggles();
+  render();
+});
+// Edit mode is not remembered: the page always opens with the editing controls put away.
+$("editmode").addEventListener("click", () => {
+  document.body.classList.toggle("editing");
+  if (EDIT) finishRename(true);
+  showToggles();
+});
+showToggles();
 
 $("refresh").addEventListener("click", load);
 train();
