@@ -336,6 +336,9 @@
   /* Outside edit mode the editing controls are put away and the exposure chip is a plain label. */
   body:not(.editing) .grip, body:not(.editing) button.ren, body:not(.editing) .addform, body:not(.editing) #hiddenbar { display: none; }
   body:not(.editing) button.expo { pointer-events: none; border-color: transparent; padding-left: 0; background: none; }
+  /* Voting is part of edit mode too. A vote already cast stays visible as a plain marker. */
+  body:not(.editing) button.vote:not([aria-pressed="true"]) { display: none; }
+  body:not(.editing) button.vote[aria-pressed="true"] { pointer-events: none; border-color: transparent; background: none; }
   body:not(.editing) th.name small { margin-left: 0; }
   body:not(.editing) button.expo { margin-left: 0; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -351,7 +354,7 @@
     <span class="spacer"></span>
     <a href="https://www.northbendweather.com/" target="_blank" rel="noopener">northbendweather.com ↗</a>
     <button id="yesterday" type="button" aria-pressed="false" title="Show or hide the Yesterday column">Yesterday</button>
-    <button id="editmode" type="button" aria-pressed="false" title="Show or hide the controls for adding, removing, renaming, reordering and sun exposure">Edit</button>
+    <button id="editmode" type="button" aria-pressed="false" title="Show or hide the controls for voting, adding, removing, renaming, reordering and sun exposure">Edit</button>
     <button id="refresh" type="button">Refresh</button>
   </header>
 
@@ -413,7 +416,7 @@
 
   <p class="other">
     <span id="votecount"></span>
-    Vote 👍 or 👎 on a day once you know how it climbed; click the same thumb again to undo.
+To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; press the same thumb again to undo.
     <button id="export" type="button" title="Saves everything this page remembers to a file">Export backup</button><button id="import" type="button" title="Restores the page from an exported file">Restore backup</button>
     <span id="restorebar" hidden>
       <span id="restoremsg"></span>
