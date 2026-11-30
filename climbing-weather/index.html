@@ -428,7 +428,7 @@
     <div class="scale" aria-label="Rating colours">
       <span class="r1">under 20% good</span><span class="r2">20–39%</span><span class="r3">40–59%</span><span class="r4">60–79%</span><span class="r5">80%+</span>
     </div>
-    <span>Each card shows the high and overnight low in °F, daytime rain chance and wind in mph. The bold amount is the precipitation expected in the driest 5-hour stretch between sunrise and sunset; hover a card for when that is and the full forecast. The rating uses that amount, and each crag's sun exposure (the chip under its name) sets how far sunshine offsets cold.</span>
+    <span>Each card shows the high and overnight low in °F, daytime rain chance and wind in mph. The bold amount is the precipitation expected in the driest 5-hour stretch between sunrise and sunset; hover a card for when that is and the full forecast. The rating uses that amount, and the two chips under each crag's name set how far sunshine offsets cold and how much an overhang keeps rain off.</span>
   </div>
 
   <p class="other">
@@ -470,7 +470,7 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
     <h3>The starting guess for each crag</h3>
     <ul>
       <li><b>Sun exposure</b> is the chip under each crag's name. It sets the three sun weights in the table: on a full-sun crag a fully sunny day cancels the cold penalty and doubles the heat penalty, and on a shaded crag sunshine does neither.</li>
-      <li><b>Overhanging walls</b> stay climbable in rain, so their two rain penalties are reduced: <span id="shelterlist"></span>.</li>
+      <li><b>Overhang</b> is the second chip. Overhanging walls stay climbable in rain, so their two rain penalties are reduced: by 40% for part overhang and 70% for overhanging.</li>
       <li><b>Fast-drying rock</b> has the "rain the day before" penalty halved: <span id="drylist"></span>.</li>
       <li>A crag you add yourself starts at part sun with no rain adjustments.</li>
     </ul>
@@ -502,7 +502,8 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
 // Edit this list to add, rename or reorder crags. Names link to the NWS point forecast.
 // Votes are stored against the coordinates, so renaming a crag keeps its votes.
 //
-// shelter (0-1): how much of the rain and day-before penalties the starting guess ignores, for overhanging
+// shelter (0, 0.4 or 0.7): first guess at overhang - none, part or full. It can be changed on the page.
+//   It is how much of the rain and day-before penalties the starting guess ignores, for overhanging
 //   walls that stay climbable while it rains. 0 = fully exposed, 1 = rain doesn't matter.
 // fastDry (0-1): how much of the "rain the day before" penalty it ignores, for quick-drying rock.
 // sun (0, 0.5 or 1): first guess at sun exposure - shaded, part sun or full sun. It sets how much sunshine
@@ -512,8 +513,8 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
 const CRAGS = [
   { name: "Little Si",       lat: 47.4988, lon: -121.7541, shelter: 0.7, sun: 0 },  // World Wall: documented as climbable in rain, seeps after long wet spells
   { name: "Ryan's Wall",     lat: 48.6666, lon: -121.2793, shelter: 0.4, sun: 0 },  // gently overhanging; one report of dry rock in rain at Newhalem
-  { name: "Helm's Deep",     lat: 47.537,  lon: -121.602,  shelter: 0.5, sun: 0 },  // steep and overhanging; rain behaviour unconfirmed
-  { name: "Nevermind",       lat: 47.4357, lon: -121.6632, shelter: 0.6, sun: 0 },  // steep, overhanging routes; rain behaviour unconfirmed
+  { name: "Helm's Deep",     lat: 47.537,  lon: -121.602,  shelter: 0.4, sun: 0 },  // steep and overhanging; rain behaviour unconfirmed
+  { name: "Nevermind",       lat: 47.4357, lon: -121.6632, shelter: 0.7, sun: 0 },  // steep, overhanging routes; rain behaviour unconfirmed
   { name: "Index",           lat: 47.8218, lon: -121.5645, sun: 1 },
   { name: "Vantage",         lat: 47.0224, lon: -119.9728, fastDry: 0.5, sun: 1 },  // desert basalt
   { name: "Leavenworth",     lat: 47.5460, lon: -120.6989, sun: 1 },
@@ -723,11 +724,26 @@ const PRIORS = {};
 let EXPO = store("cw:exposure") || {};   // sun exposure changed on the page: cragId -> 0, 0.5 or 1
 const EXPO_LEVELS = [[0, "shaded", "☁"], [0.5, "part sun", "⛅"], [1, "full sun", "☀"]];
 const exposureOf = (row) => (EXPO[row.id] != null ? EXPO[row.id] : row.c.sun != null ? row.c.sun : 0.5);
+let SHELTER = store("cw:shelter") || {};   // overhang changed on the page: cragId -> 0, 0.4 or 0.7
+const SHELTER_LEVELS = [[0, "no overhang", ""], [0.4, "part overhang", "☂"], [0.7, "overhanging", "☂"]];
+const shelterOf = (row) => (SHELTER[row.id] != null ? SHELTER[row.id] : row.c.shelter || 0);
+// The level a value sits closest to, so a setting saved under different levels still shows sensibly.
+const nearestLevel = (levels, v) => levels.reduce((best, l) => (Math.abs(l[0] - v) < Math.abs(best[0] - v) ? l : best));
+function cycleShelter(row) {
+  const i = SHELTER_LEVELS.indexOf(nearestLevel(SHELTER_LEVELS, shelterOf(row)));
+  SHELTER[row.id] = SHELTER_LEVELS[(i + 1) % SHELTER_LEVELS.length][0];
+  store("cw:shelter", SHELTER);
+  buildPriors();
+  train();
+  render();
+}
+
 function buildPriors() {
   for (const row of ROWS) {
     const c = row.c, e = exposureOf(row), w = PRIOR.slice();
-    w[1] *= 1 - (c.shelter || 0);
-    w[2] *= (1 - (c.shelter || 0)) * (1 - (c.fastDry || 0));
+    const sh = shelterOf(row);
+    w[1] *= 1 - sh;
+    w[2] *= (1 - sh) * (1 - (c.fastDry || 0));
     w[6] = 0.3 + 0.3 * e;   // sun in general matters a little everywhere, more where it reaches the rock
     w[7] = -PRIOR[3] * e;   // full sun on a full-sun crag cancels the cold penalty; on a shaded crag it does nothing
     w[8] = -0.8 * e;        // and it doubles the heat penalty
@@ -1152,7 +1168,7 @@ function dayCell(row, key, slot, prev) {
       precipByHour: ex ? ex.hours : null, snowByHour: ex ? ex.snow : null, cloudByHour: ex ? ex.cloud : null,
       hourlySource: hourlyOf(row, key).source,
       nwsByHour: hourly ? Object.fromEntries(Object.entries(hourly).map(([k, a]) => [k, r1(a)])) : null,
-      exposure: exposureOf(row), shelter: row.c.shelter || 0, fastDry: row.c.fastDry || 0,
+      exposure: exposureOf(row), shelter: shelterOf(row), fastDry: row.c.fastDry || 0,
     });
     const p = predict(row.id, x);
     const mine = VOTES[row.id + "|" + key];
@@ -1238,7 +1254,13 @@ function render() {
     expo.title = "Sun exposure. Click to change: shaded, part sun, full sun.";
     expo.setAttribute("aria-label", `Sun exposure for ${row.c.name}: ${lvl[1]}. Click to change.`);
     expo.addEventListener("click", () => cycleExposure(row));
-    th.append(sub, expo);
+    const sh = nearestLevel(SHELTER_LEVELS, shelterOf(row));
+    const over = el("button", "expo", `${sh[2]} ${sh[1]}`.trim());
+    over.type = "button";
+    over.title = "Overhang. Click to change: no overhang, part overhang, overhanging.";
+    over.setAttribute("aria-label", `Overhang for ${row.c.name}: ${sh[1]}. Click to change.`);
+    over.addEventListener("click", () => cycleShelter(row));
+    th.append(sub, expo, over);
     }
     tr.append(th);
     if (row.slots) {
@@ -2048,7 +2070,6 @@ window.addEventListener("scroll", () => {
     return tr;
   }));
   const list = (items) => items.join(", ") || "none";
-  $("shelterlist").textContent = list(CRAGS.filter((c) => c.shelter).map((c) => `${c.name} by ${Math.round(c.shelter * 100)}%`));
   $("drylist").textContent = list(CRAGS.filter((c) => c.fastDry).map((c) => c.name));
   $("stiffratio").textContent = (SHARED_STIFFNESS / CRAG_STIFFNESS).toLocaleString();
 }
