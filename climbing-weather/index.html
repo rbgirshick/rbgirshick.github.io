@@ -46,6 +46,8 @@
   h1 { font: 700 36px/1 var(--num); margin: 0; letter-spacing: -0.005em; }
   #status { display: block; color: var(--muted); font-size: 13px; margin-top: 6px; }
   .spacer { flex: 1; }
+  .toggles { display: flex; flex-wrap: nowrap; gap: 8px; }
+  .toggles button { white-space: nowrap; }
   button {
     font: inherit; font-weight: 500; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
     border-radius: 999px; padding: 5px 14px; cursor: pointer;
@@ -289,7 +291,9 @@
   @media (max-width: 720px) {
     body { padding: 18px 10px 44px; }
     h1 { font-size: 30px; }
-    header { margin-bottom: 16px; align-items: center; }
+    header { margin-bottom: 16px; align-items: center; gap: 8px 14px; }
+    .toggles { gap: 6px; }
+    .toggles button { padding: 5px 11px; }
     .wrap { padding: 0; overflow: visible; background: none; border: 0; border-radius: 0; }
     table { display: block; min-width: 0; }
     thead { display: none; }
@@ -353,9 +357,11 @@
     </div>
     <span class="spacer"></span>
     <a href="https://www.northbendweather.com/" target="_blank" rel="noopener">northbendweather.com ↗</a>
-    <button id="yesterday" type="button" aria-pressed="false" title="Show or hide the Yesterday column">Yesterday</button>
-    <button id="editmode" type="button" aria-pressed="false" title="Show or hide the controls for voting, adding, removing, renaming, reordering and sun exposure">Edit</button>
-    <button id="refresh" type="button">Refresh</button>
+    <span class="toggles">
+      <button id="yesterday" type="button" aria-pressed="false" title="Show or hide the Yesterday column">Yesterday</button>
+      <button id="editmode" type="button" aria-pressed="false" title="Show or hide the controls for voting, adding, removing, renaming, reordering and sun exposure">Edit</button>
+      <button id="refresh" type="button">Refresh</button>
+    </span>
   </header>
 
   <details id="travel" class="section">
