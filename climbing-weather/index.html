@@ -252,7 +252,6 @@
   .ch .ln.c1 { stroke: var(--c1); } .ch .ln.c2 { stroke: var(--c2); } .ch .ln.c3 { stroke: var(--c3); }
   .ch .bar { fill: var(--c1); }
   .ch .bar.snow { fill: var(--cs); }
-  .chl i.cs { background: var(--cs); height: 9px; width: 9px; }
   #vals i.cs { background: var(--cs); }
   .chn { margin-top: 5px; font-size: 11px; color: var(--muted); }
 
@@ -1720,32 +1719,29 @@ function dayCharts(info) {
     out.push(lineChart("Percent", keys.map((k) => [names[k], hr[k]]), 0, 100, (v) => Math.round(v) + "%", ex));
   }
   if (ex && ex.hours.some((v) => v != null)) {
-    const hi = Math.max(0.1, Math.ceil(Math.max(...ex.hours.map((v) => v || 0)) * 10) / 10);
-    const { root, yAt } = chartFrame(0, hi, (v) => v.toFixed(2), ex, true);
-    root._bars = true;
-    if (dry) root.append(svg("rect", { class: "win", x: xAt(dry.start), y: 6, width: xAt(dry.end) - xAt(dry.start), height: PH }));
+    // Open-Meteo gives total precipitation as liquid and snowfall as depth of snow. On a day with snow
+    // the two are drawn as separate charts, each in its own units: rain is the total minus the melted
+    // snow (7 inches of snow to 1 of water, the ratio Open-Meteo uses), and snow is the depth itself.
+    const snow = (ex.snow || []).map((v) => v || 0);
+    const anySnow = snow.some((v) => v > 0.005);
+    const rain = ex.hours.map((v, h) => (v == null ? null : Math.max(0, v - (snow[h] || 0) / 7)));
     const bw = (xAt(1) - xAt(0)) - 2;
-    // Each bar is the hour's total in liquid inches. When some of it fell as snow, that share is drawn
-    // in a second colour on top. Snow depth is converted at 7 to 1, the ratio Open-Meteo itself uses.
-    const snowLiquid = (h) => Math.min(ex.hours[h] || 0, ((ex.snow && ex.snow[h]) || 0) / 7);
-    const anySnow = ex.hours.some((v, h) => snowLiquid(h) > 0.0005);
-    const capped = (cls, x, top, bottom) => {   // square at the bottom, rounded at the top
-      const bh = bottom - top, rr = Math.min(2, bh);
-      root.append(svg("path", { class: cls, d: `M${x} ${bottom}v${-(bh - rr)}q0 ${-rr} ${rr} ${-rr}h${bw - 2 * rr}q${rr} 0 ${rr} ${rr}v${bh - rr}z` }));
+    const barChart = (title, values, cls, step, fmt, last) => {
+      const hi = Math.max(step, Math.ceil(Math.max(...values.map((v) => v || 0)) / step) * step);
+      const { root, yAt } = chartFrame(0, hi, fmt, ex, last);
+      root._bars = true;
+      if (dry) root.append(svg("rect", { class: "win", x: xAt(dry.start), y: 6, width: xAt(dry.end) - xAt(dry.start), height: PH }));
+      values.forEach((v, h) => {
+        if (!v || v < 0.0005) return;
+        const x = xAt(h) + 1, base = yAt(0), top = Math.min(base - 1.5, yAt(Math.min(hi, v)));
+        const bh = base - top, rr = Math.min(2, bh);   // square at the baseline, rounded at the top
+        root.append(svg("path", { class: cls, d: `M${x} ${base}v${-(bh - rr)}q0 ${-rr} ${rr} ${-rr}h${bw - 2 * rr}q${rr} 0 ${rr} ${rr}v${bh - rr}z` }));
+      });
+      return chartBlock(title, dry ? [["cw", `driest ${WINDOW_HOURS} daylight hours`]] : [], root);
     };
-    ex.hours.forEach((v, h) => {
-      if (!v) return;
-      const x = xAt(h) + 1, base = yAt(0), top = Math.min(base - 1.5, yAt(Math.min(hi, v)));
-      const sl = snowLiquid(h);
-      if (sl <= 0.0005) { capped("bar", x, top, base); return; }
-      const split = sl >= v - 0.0005 ? base : Math.min(base, Math.max(top, yAt(Math.min(hi, v - sl))));   // top of the rain part
-      if (base - split >= 1) root.append(svg("rect", { class: "bar", x, y: split, width: bw, height: base - split }));
-      capped("bar snow", x, top, base - split >= 1 ? Math.max(top + 1, split - 1) : base);
-    });
-    const legend = [];
-    if (anySnow) legend.push(["c1", "rain"], ["cs", "snow, as liquid"]);
-    if (dry) legend.push(["cw", `driest ${WINDOW_HOURS} daylight hours`]);
-    out.push(chartBlock(`Precipitation, inches per hour${info.recorded ? " (recorded)" : ""}`, legend, root));
+    const tag = info.recorded ? " (recorded)" : "";
+    out.push(barChart(`${anySnow ? "Rain" : "Precipitation"}, inches per hour${tag}`, rain, "bar", 0.1, (v) => v.toFixed(2), !anySnow));
+    if (anySnow) out.push(barChart(`Snow, inches per hour${tag}`, snow, "bar snow", 0.5, (v) => v.toFixed(1), true));
   }
   if (out.length) out.push(el("div", "chn", (hr ? `Hourly lines: ${source}. ` : "") + "Bars: Open-Meteo. Shaded hours are before sunrise and after sunset."));
   return out;
@@ -1894,8 +1890,15 @@ function showHour(hx, clientY) {
   add("c1", "Rain chance", pct("pop"));
   add("c2", "Cloud cover", pct("sky"));
   add("c3", "Humidity", pct("rh"));
-  if (ex && ex.hours[hb] != null) add("c1 sq", `Precipitation, ${hourLabel(hb)}–${hourLabel(hb + 1)}`, liquidIn(ex.hours[hb]));
-  if (ex && ex.snow && ex.snow[hb] > 0.005) add("cs sq", "Of which snow, depth", snowIn(ex.snow[hb]));
+  if (ex && ex.hours[hb] != null) {
+    const span = `${hourLabel(hb)}–${hourLabel(hb + 1)}`, snowHr = (ex.snow && ex.snow[hb]) || 0;
+    if (snowHr > 0.005) {
+      add("c1 sq", `Rain, ${span}`, liquidIn(Math.max(0, ex.hours[hb] - snowHr / 7)));
+      add("cs sq", `Snow, ${span}`, snowIn(snowHr));
+    } else {
+      add("c1 sq", `Precipitation, ${span}`, liquidIn(ex.hours[hb]));
+    }
+  }
   fillVals(hourLabel(h), rows, clientY);
 }
 
@@ -1935,9 +1938,17 @@ function showRange(a, b, clientY) {
   add("c2", "Cloud cover", range("sky", "%"));
   add("c3", "Humidity", range("rh", "%"));
   const wet = ex ? ex.hours.slice(from, to).filter((v) => v != null) : [];
-  if (wet.length) add("c1 sq", "Precipitation, total", liquidIn(wet.reduce((t, v) => t + v, 0)));
   const snowed = ex && ex.snow ? ex.snow.slice(from, to).reduce((t, v) => t + (v || 0), 0) : 0;
-  if (snowed > 0.005) add("cs sq", "Of which snow, depth", snowIn(snowed));
+  if (wet.length) {
+    const total = wet.reduce((t, v) => t + v, 0);
+    if (snowed > 0.005) {
+      add("c1 sq", "Rain, total", liquidIn(Math.max(0, total - snowed / 7)));
+      add("cs sq", "Snow, total", snowIn(snowed));
+      add("", "Both, as liquid", liquidIn(total));   // the figure the card and the rating use
+    } else {
+      add("c1 sq", "Precipitation, total", liquidIn(total));
+    }
+  }
   const n = to - from;
   fillVals(`${hourLabel(from)}–${hourLabel(to)}, ${n} hour${n === 1 ? "" : "s"}`, rows, clientY);
 }
