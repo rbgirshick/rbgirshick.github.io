@@ -147,7 +147,7 @@
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
   .temp { font: 600 22px/1.15 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .temp .lo { font-weight: 500; font-size: 15px; opacity: .7; }
-  .icon { font-size: 22px; line-height: 1; flex: none; align-self: center; }
+  .icon { font-size: 27px; line-height: 1; flex: none; align-self: center; margin: -4px 0 -4px; }
   .meta { font: 500 13.5px/1.3 var(--num); font-variant-numeric: tabular-nums; display: flex; gap: 0 8px; margin-top: 1px; overflow: hidden; }
   .meta span { white-space: nowrap; }
   .short b { font: 700 12px/1 var(--num); font-variant-numeric: tabular-nums; }
@@ -169,13 +169,13 @@
   @container (max-width: 80px) {   /* nine columns in a narrow window */
     .cell .temp { font-size: 17px; }
     .cell .temp .lo { font-size: 12px; }
-    .cell .icon { font-size: 14px; }
+    .cell .icon { font-size: 16px; }
   }
   @container (max-width: 112px) {
     .score .w { display: none; }
     .temp { font-size: 19px; }
     .temp .lo { font-size: 13px; }
-    .icon { font-size: 18px; }
+    .icon { font-size: 22px; }
     .cell { padding-left: 7px; padding-right: 6px; }
     button.vote { padding: 0 1px; font-size: 13px; }
     .votes { gap: 0; }
