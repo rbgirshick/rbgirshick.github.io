@@ -524,8 +524,10 @@ const pageUrl = (c) => c.url || (c.intl ? `https://www.windy.com/${c.lat}/${c.lo
 function store(key, value) {
   try {
     if (value === undefined) return JSON.parse(localStorage.getItem(key));
-    localStorage.setItem(key, JSON.stringify(value));
-    if (key.startsWith("cw:") && !SYNC_SKIP.includes(key)) markDirty();
+    const text = JSON.stringify(value);
+    const changed = localStorage.getItem(key) !== text;
+    localStorage.setItem(key, text);
+    if (changed && key.startsWith("cw:") && !SYNC_SKIP.includes(key)) markChanged(key);
   } catch (e) { /* storage unavailable: page still works for this session */ }
   return null;
 }
@@ -544,12 +546,17 @@ const ls = {
 };
 let pushTimer = null, syncBusy = false, syncAgain = false;
 
-// Every change to saved state stamps a revision time and schedules an upload.
-function markDirty() {
-  ls.set("sync:rev", String(Date.now()));
-  ls.set("sync:dirty", "1");
+// Sync works value by value. Each saved value ("cw:votes", "cw:travel", ...) carries the time it was
+// last changed. When two browsers differ, the newer copy of each value wins on its own, so a small
+// change in one browser can never replace everything saved from another.
+const readRevs = () => { try { return JSON.parse(ls.get("sync:revs")) || {}; } catch (e) { return {}; } };
+function markChanged(key) {
+  const revs = readRevs();
+  revs[key] = Date.now();
+  ls.set("sync:revs", JSON.stringify(revs));
   if (ls.get("sync:token")) { clearTimeout(pushTimer); pushTimer = setTimeout(syncNow, 1500); }
 }
+const syncable = (k) => k.startsWith("cw:") && !SYNC_SKIP.includes(k);
 
 const toB64 = (str) => {
   const bytes = new TextEncoder().encode(str);
@@ -578,43 +585,18 @@ async function pullRemote() {
   return { sha: meta.sha, data: JSON.parse(text) };
 }
 
-async function pushLocal(sha) {
-  const rev = +ls.get("sync:rev") || Date.now();
-  const state = savedState();
-  for (const k of SYNC_SKIP) delete state[k];
-  const file = { app: "climbing-weather", version: 3, exported: new Date().toISOString(), rev, state };
+async function pushFile(state, revs, sha) {
+  const file = { app: "climbing-weather", version: 3, exported: new Date().toISOString(),
+    rev: Math.max(0, ...Object.values(revs)), revs, state };
   const body = { message: "Update climbing weather state", content: toB64(JSON.stringify(file, null, 1)) };
   if (sha) body.sha = sha;
   const r = await github("PUT", body);
   if (r.status === 409 || r.status === 422) return false;   // the file changed underneath us: look again
   if (!r.ok) throw githubError(r);
-  ls.set("sync:rev", String(Math.max(rev, +ls.get("sync:rev") || 0)));
-  if (+ls.get("sync:rev") === rev) ls.del("sync:dirty");
-  ls.set("sync:base", String(rev));
   return true;
 }
 
-// Replace this browser's state with the copy from GitHub, then start the page again from it.
-function adoptRemote(data) {
-  try {
-    const old = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k.startsWith("cw:") && !SYNC_SKIP.includes(k)) old.push(k);
-    }
-    old.forEach((k) => localStorage.removeItem(k));
-    for (const [k, v] of Object.entries(data.state || {})) {
-      if (k.startsWith("cw:") && !SYNC_SKIP.includes(k)) localStorage.setItem(k, JSON.stringify(v));
-    }
-  } catch (e) { throw new Error("this browser would not save the data"); }
-  ls.set("sync:base", String(data.rev));
-  ls.set("sync:rev", String(data.rev));
-  ls.del("sync:dirty");
-  location.reload();
-}
-
-// Compare with GitHub and move whichever side is newer. `base` is the remote revision this browser
-// last matched; if GitHub has moved on from it, another browser saved something.
+// Compare this browser with GitHub one value at a time and move whichever copy is newer, each way.
 async function syncNow() {
   if (!ls.get("sync:token")) { showSync(); return; }
   if (syncBusy) { syncAgain = true; return; }
@@ -623,11 +605,32 @@ async function syncNow() {
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const remote = await pullRemote();
-      const dirty = ls.get("sync:dirty") === "1", base = +ls.get("sync:base") || 0, rev = +ls.get("sync:rev") || 0;
-      const theirs = remote ? +remote.data.rev || 0 : 0;
-      if (remote && theirs !== base && !(dirty && rev > theirs)) { adoptRemote(remote.data); return; }
-      if (remote && !dirty) break;                       // already in step
-      if (await pushLocal(remote && remote.sha)) break;  // upload; on a clash, loop and compare again
+      const mine = savedState(), myRevs = readRevs();
+      const theirs = remote ? remote.data.state || {} : {}, theirRevs = remote ? remote.data.revs || {} : {};
+      const fileRev = remote ? +remote.data.rev || 1 : 0;   // files written before per-value times: one time for everything
+      const merged = {}, mergedRevs = {}, incoming = [];
+      let outgoing = !remote;
+      for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs), ...Object.keys(myRevs), ...Object.keys(theirRevs)])) {
+        if (!syncable(k)) continue;
+        // A value saved before this browser ever synced has no time: it counts as oldest, so GitHub's copy wins.
+        const here = myRevs[k] || (k in mine ? 1 : 0), there = theirRevs[k] || (k in theirs ? fileRev : 0);
+        if (there > here) incoming.push(k); else if (here > there) outgoing = true;
+        const from = there > here ? theirs : mine;
+        if (k in from) merged[k] = from[k];   // absent from the newer side means it was deleted there
+        mergedRevs[k] = Math.max(here, there);
+      }
+      if (outgoing && !(await pushFile(merged, mergedRevs, remote && remote.sha))) continue;   // clash: compare again
+      ls.set("sync:revs", JSON.stringify(mergedRevs));
+      if (incoming.length) {
+        try {
+          for (const k of incoming) {
+            if (k in merged) localStorage.setItem(k, JSON.stringify(merged[k])); else localStorage.removeItem(k);
+          }
+        } catch (e) { throw new Error("this browser would not save the data"); }
+        location.reload();   // start the page again from the updated state
+        return;
+      }
+      break;
     }
     showSync("Synced with GitHub at " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".");
   } catch (e) {
@@ -1434,7 +1437,11 @@ function restoreBuiltin(id) {
 for (const g of GROUPS) {
   const open = store(g.openKey);
   $(g.id).open = open === null ? g.open : !!open;
-  $(g.id).addEventListener("toggle", () => { if (store(g.openKey) !== $(g.id).open) store(g.openKey, $(g.id).open); });
+  // Only a real change is saved: the toggle event also fires for the state set just above.
+  $(g.id).addEventListener("toggle", () => {
+    const saved = store(g.openKey);
+    if ((saved === null ? g.open : !!saved) !== $(g.id).open) store(g.openKey, $(g.id).open);
+  });
 }
 
 // ---- Backup and restore ---------------------------------------------------
@@ -1509,18 +1516,22 @@ $("restoreno").addEventListener("click", () => { PENDING = null; $("restorebar")
 $("restoreyes").addEventListener("click", () => {
   if (!PENDING) return;
   try {
+    const touched = Object.keys(PENDING.state);
     if (PENDING.exact) {
       const old = [];
       for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(STATE_PREFIX)) old.push(localStorage.key(i));
       old.forEach((k) => localStorage.removeItem(k));
+      touched.push(...old);
     }
     for (const [k, v] of Object.entries(PENDING.state)) localStorage.setItem(k, JSON.stringify(v));
+    // A restore is a change like any other: stamp every value it set or removed so it syncs.
+    const revs = readRevs(), now = Date.now();
+    for (const k of touched) if (syncable(k)) revs[k] = now;
+    ls.set("sync:revs", JSON.stringify(revs));
   } catch (e) {
     $("status").textContent = "Restore failed: this browser would not save the data";
     return;
   }
-  ls.set("sync:rev", String(Date.now()));   // a restore is a change like any other, so it syncs
-  ls.set("sync:dirty", "1");
   location.reload();   // start again from the restored state
 });
 
