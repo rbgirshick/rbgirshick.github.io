@@ -204,8 +204,8 @@
   #pop p { margin: 8px 0 0; }
   #pop p b { font-weight: 600; }
   #pop p { font-size: 12.5px; line-height: 1.4; }
-  #pop, #vals { --c1: #257de0; --c2: #f47230; --c3: #00b894; }
-  @media (prefers-color-scheme: dark) and (min-width: 721px) and (hover: hover) { #pop, #vals { --c1: #338ced; --c2: #e76624; --c3: #00a888; } }
+  #pop, #vals { --c1: #257de0; --c2: #f47230; --c3: #00b894; --cs: #ee7fac; }
+  @media (prefers-color-scheme: dark) and (min-width: 721px) and (hover: hover) { #pop, #vals { --c1: #338ced; --c2: #e76624; --c3: #00a888; --cs: #e24d8b; } }
   #pop.pinned { pointer-events: auto; max-height: calc(100vh - 16px); overflow-y: auto; border-color: var(--muted); }
   #pop.pinned .ch svg { cursor: crosshair; }
   .cell { cursor: pointer; }
@@ -246,6 +246,9 @@
   .ch .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   .ch .ln.c1 { stroke: var(--c1); } .ch .ln.c2 { stroke: var(--c2); } .ch .ln.c3 { stroke: var(--c3); }
   .ch .bar { fill: var(--c1); }
+  .ch .bar.snow { fill: var(--cs); }
+  .chl i.cs { background: var(--cs); height: 9px; width: 9px; }
+  #vals i.cs { background: var(--cs); }
   .chn { margin-top: 5px; font-size: 11px; color: var(--muted); }
 
   /* ---- Legend and notes ---- */
@@ -891,7 +894,7 @@ async function fetchPast(rows) {
   const q = new URLSearchParams({
     latitude: rows.map((r) => r.c.lat).join(","), longitude: rows.map((r) => r.c.lon).join(","),
     daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,precipitation_probability_max,wind_speed_10m_max,weather_code,sunrise,sunset",
-    hourly: "precipitation,cloud_cover,temperature_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,precipitation_probability",
+    hourly: "precipitation,snowfall,cloud_cover,temperature_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,precipitation_probability",
     past_days: "2", forecast_days: String(DAYS), temperature_unit: "fahrenheit", wind_speed_unit: "mph",
     precipitation_unit: "inch", timezone: "auto",
   });
@@ -967,11 +970,15 @@ function hourlyPrecip(loc) {
   loc.hourly.time.forEach((t, i) => { at[t] = loc.hourly.precipitation[i]; if (loc.hourly.cloud_cover) sky[t] = loc.hourly.cloud_cover[i]; });
   const clock = (iso) => iso ? +iso.slice(11, 13) + +iso.slice(14, 16) / 60 : null;
   loc.daily.time.forEach((date, i) => {
-    const hours = [], cloud = [];
+    const hours = [], cloud = [], snow = [];
+    // Snowfall is depth of snow per hour, on the same clock as precipitation (the hour ending at each time).
+    const snowAt = (t) => (loc.hourly.snowfall ? loc.hourly.snowfall[loc.hourly.time.indexOf(t)] ?? null : null);
+    for (let h = 1; h <= 23; h++) snow.push(snowAt(`${date}T${String(h).padStart(2, "0")}:00`));
+    snow.push(snowAt(`${loc.daily.time[i + 1]}T00:00`));
     for (let h = 0; h <= 23; h++) cloud.push(sky[`${date}T${String(h).padStart(2, "0")}:00`] ?? null);
     for (let h = 1; h <= 23; h++) hours.push(at[`${date}T${String(h).padStart(2, "0")}:00`] ?? null);
     hours.push(at[`${loc.daily.time[i + 1]}T00:00`] ?? null);
-    out[date] = { hours, cloud, rise: clock(loc.daily.sunrise && loc.daily.sunrise[i]), set: clock(loc.daily.sunset && loc.daily.sunset[i]) };
+    out[date] = { hours, cloud, snow, rise: clock(loc.daily.sunrise && loc.daily.sunrise[i]), set: clock(loc.daily.sunset && loc.daily.sunset[i]) };
   });
   return out;
 }
@@ -1138,7 +1145,7 @@ function dayCell(row, key, slot, prev) {
       rainChanceDayBefore: prev ? Math.max(pop(prev.day), pop(prev.night)) : null,
       driest: dry ? { amount: dry.amount, start: dry.start, end: dry.end } : null,
       sunrise: ex ? ex.rise : null, sunset: ex ? ex.set : null,
-      precipByHour: ex ? ex.hours : null, cloudByHour: ex ? ex.cloud : null,
+      precipByHour: ex ? ex.hours : null, snowByHour: ex ? ex.snow : null, cloudByHour: ex ? ex.cloud : null,
       hourlySource: hourlyOf(row, key).source,
       nwsByHour: hourly ? Object.fromEntries(Object.entries(hourly).map(([k, a]) => [k, r1(a)])) : null,
       exposure: exposureOf(row), shelter: row.c.shelter || 0, fastDry: row.c.fastDry || 0,
@@ -1713,12 +1720,26 @@ function dayCharts(info) {
     root._bars = true;
     if (dry) root.append(svg("rect", { class: "win", x: xAt(dry.start), y: 6, width: xAt(dry.end) - xAt(dry.start), height: PH }));
     const bw = (xAt(1) - xAt(0)) - 2;
+    // Each bar is the hour's total in liquid inches. When some of it fell as snow, that share is drawn
+    // in a second colour on top. Snow depth is converted at 7 to 1, the ratio Open-Meteo itself uses.
+    const snowLiquid = (h) => Math.min(ex.hours[h] || 0, ((ex.snow && ex.snow[h]) || 0) / 7);
+    const anySnow = ex.hours.some((v, h) => snowLiquid(h) > 0.0005);
+    const capped = (cls, x, top, bottom) => {   // square at the bottom, rounded at the top
+      const bh = bottom - top, rr = Math.min(2, bh);
+      root.append(svg("path", { class: cls, d: `M${x} ${bottom}v${-(bh - rr)}q0 ${-rr} ${rr} ${-rr}h${bw - 2 * rr}q${rr} 0 ${rr} ${rr}v${bh - rr}z` }));
+    };
     ex.hours.forEach((v, h) => {
       if (!v) return;
-      const y = yAt(Math.min(hi, v)), bh = Math.max(1.5, yAt(0) - y), rr = Math.min(2, bh);
-      root.append(svg("path", { class: "bar", d: `M${xAt(h) + 1} ${yAt(0)}v${-(bh - rr)}q0 ${-rr} ${rr} ${-rr}h${bw - 2 * rr}q${rr} 0 ${rr} ${rr}v${bh - rr}z` }));
+      const x = xAt(h) + 1, base = yAt(0), top = Math.min(base - 1.5, yAt(Math.min(hi, v)));
+      const sl = snowLiquid(h);
+      if (sl <= 0.0005) { capped("bar", x, top, base); return; }
+      const split = sl >= v - 0.0005 ? base : Math.min(base, Math.max(top, yAt(Math.min(hi, v - sl))));   // top of the rain part
+      if (base - split >= 1) root.append(svg("rect", { class: "bar", x, y: split, width: bw, height: base - split }));
+      capped("bar snow", x, top, base - split >= 1 ? Math.max(top + 1, split - 1) : base);
     });
-    const legend = dry ? [["cw", `driest ${WINDOW_HOURS} daylight hours`]] : [];
+    const legend = [];
+    if (anySnow) legend.push(["c1", "rain"], ["cs", "snow, as liquid"]);
+    if (dry) legend.push(["cw", `driest ${WINDOW_HOURS} daylight hours`]);
     out.push(chartBlock(`Precipitation, inches per hour${info.recorded ? " (recorded)" : ""}`, legend, root));
   }
   if (out.length) out.push(el("div", "chn", (hr ? `Hourly lines: ${source}. ` : "") + "Bars: Open-Meteo. Shaded hours are before sunrise and after sunset."));
@@ -1821,6 +1842,10 @@ function hourAt(ev, root) {
   return ((ev.clientX - box.left) * CW / box.width - PL) / (CW - PL - PR) * 24;
 }
 
+// Amounts for the values box: a non-zero amount too small to show as 0.01 reads "trace".
+const liquidIn = (v) => (v > 0 && v < 0.005 ? "trace" : v.toFixed(2) + " in");
+const snowIn = (v) => (v < 0.095 ? v.toFixed(2) : v.toFixed(1)) + " in";
+
 function fillVals(title, rows, clientY) {
   const vals = $("vals"), pop = $("pop");
   if (!rows.length) { vals.classList.remove("on"); return; }
@@ -1864,7 +1889,8 @@ function showHour(hx, clientY) {
   add("c1", "Rain chance", pct("pop"));
   add("c2", "Cloud cover", pct("sky"));
   add("c3", "Humidity", pct("rh"));
-  if (ex && ex.hours[hb] != null) add("c1 sq", `Precipitation, ${hourLabel(hb)}–${hourLabel(hb + 1)}`, ex.hours[hb].toFixed(2) + " in");
+  if (ex && ex.hours[hb] != null) add("c1 sq", `Precipitation, ${hourLabel(hb)}–${hourLabel(hb + 1)}`, liquidIn(ex.hours[hb]));
+  if (ex && ex.snow && ex.snow[hb] > 0.005) add("cs sq", "Of which snow, depth", snowIn(ex.snow[hb]));
   fillVals(hourLabel(h), rows, clientY);
 }
 
@@ -1904,7 +1930,9 @@ function showRange(a, b, clientY) {
   add("c2", "Cloud cover", range("sky", "%"));
   add("c3", "Humidity", range("rh", "%"));
   const wet = ex ? ex.hours.slice(from, to).filter((v) => v != null) : [];
-  if (wet.length) add("c1 sq", "Precipitation, total", wet.reduce((t, v) => t + v, 0).toFixed(2) + " in");
+  if (wet.length) add("c1 sq", "Precipitation, total", liquidIn(wet.reduce((t, v) => t + v, 0)));
+  const snowed = ex && ex.snow ? ex.snow.slice(from, to).reduce((t, v) => t + (v || 0), 0) : 0;
+  if (snowed > 0.005) add("cs sq", "Of which snow, depth", snowIn(snowed));
   const n = to - from;
   fillVals(`${hourLabel(from)}–${hourLabel(to)}, ${n} hour${n === 1 ? "" : "s"}`, rows, clientY);
 }
