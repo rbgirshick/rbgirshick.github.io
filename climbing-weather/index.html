@@ -306,19 +306,31 @@
     header { margin-bottom: 16px; align-items: center; gap: 8px 14px; }
     .toggles { gap: 6px; }
     .toggles button { padding: 5px 11px; }
+    /* The table is wider than the screen and the whole page scrolls sideways, so every crag moves
+       together. Everything that is not a table is pinned to the left edge so it stays in view, the
+       date row is pinned to the top, and each crag's name bar is pinned to the left. */
+    main { max-width: none; width: max-content; min-width: 100%; }
+    main > header, main > .legend, main > .other, main > #hiddenbar,
+    details.section > summary, details.section > .addform, details.about > * {
+      position: sticky; left: 10px; width: calc(100vw - 20px); max-width: calc(100vw - 20px);
+    }
     .wrap { padding: 0; overflow: visible; background: none; border: 0; border-radius: 0; }
-    table { display: block; min-width: 0; }
-    thead { display: none; }
+    table { display: block; min-width: 0; width: max-content; }
+    thead { display: block; position: sticky; top: 0; z-index: 5; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
+    thead tr { display: grid; grid-template-columns: repeat(var(--cols, 8), 136px); padding: 0 6px; }
+    thead th, thead th:first-child, thead th:last-child {
+      display: block; position: static; padding: 6px 3px 5px 11px; background: none; box-shadow: none; border-radius: 0;
+    }
+    thead th.name.name { display: none; }
+    thead th .dow { font-size: 15px; }
     tbody { display: block; }
     tbody tr {
-      display: grid; grid-template-columns: repeat(var(--cols, 8), 136px); overflow-x: auto; scroll-snap-type: x proximity;
+      display: grid; grid-template-columns: repeat(var(--cols, 8), 136px); width: max-content;
       background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 5px 8px; margin-bottom: 10px;
-      scrollbar-width: none; overscroll-behavior-x: contain;
     }
-    tbody tr::-webkit-scrollbar { display: none; }
     tbody tr + tr > * { border-top: 0; }
     tbody th.name {
-      grid-column: 1 / -1; justify-self: start; position: sticky; left: 0; width: calc(100vw - 34px);
+      grid-column: 1 / -1; justify-self: start; position: sticky; left: 16px; width: calc(100vw - 32px);
       display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 5px 7px;
       background: none; white-space: normal;
     }
@@ -328,10 +340,9 @@
     button.rm { float: none; order: 9; margin-left: auto; font-size: 22px; padding: 0 6px; }
     .grip { display: none; }
     button.ren { font-size: 18px; padding: 2px 7px; margin-left: 4px; }
-    td { padding: 0 3px; scroll-snap-align: start; }
+    td { padding: 0 3px; }
     td.msg { grid-column: 1 / -1; padding: 10px 6px; }
-    .cell { height: 136px; }
-    .dl { display: block; }
+    .cell { height: 124px; }
     .score .w { display: none; }
     button.vote { font-size: 18px; line-height: 28px; padding: 0 5px; }
     .votes { gap: 3px; }
@@ -1277,9 +1288,6 @@ function render() {
     }
     return tr;
   };
-  // Phone layout: each row scrolls sideways. Keep its position across rebuilds; a new row starts at Today.
-  const scrolls = {};
-  document.querySelectorAll("tbody tr").forEach((tr) => { if (tr.querySelector("td.day")) scrolls[tr.dataset.id] = tr.scrollLeft; });
   RENDERING = true;   // rebuilding the rows must not count as leaving the rename box
   for (const g of GROUPS) {
     const mine = ROWS.filter((r) => r.group === g.id);
@@ -1289,12 +1297,6 @@ function render() {
     $(g.count).textContent = mine.length ? `(${mine.length})` : "";
   }
   RENDERING = false;
-  if (window.matchMedia("(max-width: 720px)").matches) {
-    document.querySelectorAll("tbody tr").forEach((tr) => {
-      const first = tr.querySelector("td.day");
-      tr.scrollLeft = scrolls[tr.dataset.id] != null ? scrolls[tr.dataset.id] : first && SHOW_YESTERDAY ? first.offsetWidth : 0;
-    });
-  }
   const box = EDIT && document.querySelector("input.rename");
   if (box && document.activeElement !== box) {
     const at = EDIT.caret;
@@ -1686,7 +1688,7 @@ function chartBlock(title, legend, root) {
 // opts.dir: hourly wind direction in degrees (where the wind comes from), drawn as arrows every 3 hours.
 function lineChart(title, series, lo, hi, fmt, sun, opts = {}) {
   const dir = opts.dir && opts.dir.some((v) => v != null) ? opts.dir : null;
-  const { root, yAt } = chartFrame(lo, hi, fmt, sun, false, dir ? 19 : 6);
+  const { root, yAt } = chartFrame(lo, hi, fmt, sun, !!opts.last, dir ? 19 : 6);
   const clamp = (v) => yAt(Math.max(lo, Math.min(hi, v)));
   series.forEach(([name, values], n) => {
     let d = "", pen = false;
@@ -1725,20 +1727,23 @@ function dayCharts(info) {
     if (((hi - lo) / step) % 2) hi += step;   // even number of steps, so the middle gridline is a round value
     return [lo, hi];
   };
+  // Each chart is queued as a function of "am I the last one", because only the bottom chart
+  // carries the hour labels, and which chart is at the bottom depends on what data arrived.
+  const plan = [];
   if (has("temp")) {
     const keys = has("dew") ? ["temp", "dew"] : ["temp"];
     const [lo, hi] = span(keys, 5);
-    out.push(lineChart("Temperature °F", keys.map((k) => [k === "temp" ? "Temperature" : "Dewpoint", hr[k]]), lo, hi, (v) => Math.round(v) + "°", ex));
+    plan.push((last) => lineChart("Temperature °F", keys.map((k) => [k === "temp" ? "Temperature" : "Dewpoint", hr[k]]), lo, hi, (v) => Math.round(v) + "°", ex, { last }));
   }
   if (has("wind")) {
     const keys = has("gust") ? ["wind", "gust"] : ["wind"];
     const [lo, hi] = span(keys, 5, 0);
-    out.push(lineChart("Wind mph", keys.map((k) => [k === "wind" ? "Wind" : "Gusts", hr[k]]), lo, hi, (v) => String(Math.round(v)), ex, { dir: hr.dir }));
+    plan.push((last) => lineChart("Wind mph", keys.map((k) => [k === "wind" ? "Wind" : "Gusts", hr[k]]), lo, hi, (v) => String(Math.round(v)), ex, { dir: hr.dir, last }));
   }
   if (has("pop") || has("sky") || has("rh")) {
     const keys = ["pop", "sky", "rh"].filter(has);
     const names = { pop: "Rain chance", sky: "Cloud cover", rh: "Humidity" };
-    out.push(lineChart("Percent", keys.map((k) => [names[k], hr[k]]), 0, 100, (v) => Math.round(v) + "%", ex));
+    plan.push((last) => lineChart("Percent", keys.map((k) => [names[k], hr[k]]), 0, 100, (v) => Math.round(v) + "%", ex, { last }));
   }
   if (ex && ex.hours.some((v) => v != null)) {
     // Open-Meteo gives total precipitation as liquid and snowfall as depth of snow. On a day with snow
@@ -1762,10 +1767,12 @@ function dayCharts(info) {
       return chartBlock(title, dry ? [["cw", `driest ${WINDOW_HOURS} daylight hours`]] : [], root);
     };
     const tag = info.recorded ? " (recorded)" : "";
-    out.push(barChart(`${anySnow ? "Rain" : "Precipitation"}, inches per hour${tag}`, rain, "bar", 0.1, (v) => v.toFixed(2), !anySnow));
-    if (anySnow) out.push(barChart(`Snow, inches per hour${tag}`, snow, "bar snow", 0.5, (v) => v.toFixed(1), true));
+    plan.push((last) => barChart(`${anySnow ? "Rain" : "Precipitation"}, inches per hour${tag}`, rain, "bar", 0.1, (v) => v.toFixed(2), last));
+    if (anySnow) plan.push((last) => barChart(`Snow, inches per hour${tag}`, snow, "bar snow", 0.5, (v) => v.toFixed(1), last));
   }
-  if (out.length) out.push(el("div", "chn", (hr ? `Hourly lines: ${source}. ` : "") + "Bars: Open-Meteo. Shaded hours are before sunrise and after sunset."));
+  plan.forEach((make, n) => out.push(make(n === plan.length - 1)));
+  const bars = !!(ex && ex.hours.some((v) => v != null));
+  if (out.length) out.push(el("div", "chn", (hr ? `Hourly lines: ${source}. ` : "") + (bars ? "Bars: Open-Meteo. " : "") + (ex && ex.rise != null ? "Shaded hours are before sunrise and after sunset." : "")));
   return out;
 }
 
