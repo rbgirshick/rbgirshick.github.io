@@ -293,6 +293,7 @@
     flex: 1 1 280px; max-width: 420px; font: inherit; font-size: 13px; color: var(--ink); background: var(--panel);
     border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px;
   }
+  #datebar { display: none; }
   .dl { display: none; font: 600 12.5px/1.2 var(--num); opacity: .8; margin-bottom: 1px; }
   .pclose {
     float: right; margin: -3px -4px 0 8px; padding: 3px 12px; font-size: 12.5px;
@@ -306,23 +307,27 @@
     header { margin-bottom: 16px; align-items: center; gap: 8px 14px; }
     .toggles { gap: 6px; }
     .toggles button { padding: 5px 11px; }
-    /* The table is wider than the screen and the whole page scrolls sideways, so every crag moves
-       together. Everything that is not a table is pinned to the left edge so it stays in view, the
-       date row is pinned to the top, and each crag's name bar is pinned to the left. */
-    main { max-width: none; width: max-content; min-width: 100%; }
-    main > header, main > .legend, main > .other, main > #hiddenbar,
-    details.section > summary, details.section > .addform, details.about > * {
-      position: sticky; left: 10px; width: calc(100vw - 20px); max-width: calc(100vw - 20px);
+    /* The page stays as wide as the screen. Each section's table sits in its own sideways-scrolling
+       strip; a script keeps the strips, and the pinned date bar above them, at the same position.
+       Inside a strip the crag's name bar is pinned to the left. */
+    #datebar {
+      display: block; position: sticky; top: 0; z-index: 5; overflow: hidden;
+      margin: 0 -10px 10px; padding: 0 10px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
     }
-    .wrap { padding: 0; overflow: visible; background: none; border: 0; border-radius: 0; }
+    #dateinner { display: grid; grid-template-columns: repeat(var(--cols, 8), 136px); width: max-content; padding-left: 6px; will-change: transform; }
+    #dateinner > div { padding: 6px 3px 5px 11px; }
+    #dateinner .dow { display: block; font: 600 15px/1.15 var(--num); color: var(--muted); }
+    #dateinner .dt { display: block; font-size: 11.5px; color: var(--muted); }
+    #dateinner .weekend .dow { color: var(--ink); }
+    #dateinner .today .dow { color: var(--link); }
+    #dateinner .past .dow { font-style: italic; font-weight: 500; }
+    .wrap {
+      padding: 0; background: none; border: 0; border-radius: 0;
+      overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+    }
+    .wrap::-webkit-scrollbar { display: none; }
     table { display: block; min-width: 0; width: max-content; }
-    thead { display: block; position: sticky; top: 0; z-index: 5; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
-    thead tr { display: grid; grid-template-columns: repeat(var(--cols, 8), 136px); padding: 0 6px; }
-    thead th, thead th:first-child, thead th:last-child {
-      display: block; position: static; padding: 6px 3px 5px 11px; background: none; box-shadow: none; border-radius: 0;
-    }
-    thead th.name.name { display: none; }
-    thead th .dow { font-size: 15px; }
+    thead { display: none; }
     tbody { display: block; }
     tbody tr {
       display: grid; grid-template-columns: repeat(var(--cols, 8), 136px); width: max-content;
@@ -330,7 +335,7 @@
     }
     tbody tr + tr > * { border-top: 0; }
     tbody th.name {
-      grid-column: 1 / -1; justify-self: start; position: sticky; left: 16px; width: calc(100vw - 32px);
+      grid-column: 1 / -1; justify-self: start; position: sticky; left: 6px; width: calc(100vw - 34px);
       display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 5px 7px;
       background: none; white-space: normal;
     }
@@ -385,6 +390,7 @@
       <button id="refresh" type="button">Refresh</button>
     </span>
   </header>
+  <div id="datebar" aria-hidden="true"><div id="dateinner"></div></div>
 
   <details id="travel" class="section">
     <summary>Travel Crags <span id="tcount"></span></summary>
@@ -1289,6 +1295,12 @@ function render() {
     return tr;
   };
   RENDERING = true;   // rebuilding the rows must not count as leaving the rename box
+  // Phone layout: the one pinned date bar, built from the same columns as the table headings.
+  $("dateinner").replaceChildren(...shown.map((k) => {
+    const d = el("div", (k.weekend ? "weekend" : "") + (k.offset < 0 ? " past" : "") + (k.offset === 0 ? " today" : ""));
+    d.append(el("span", "dow", k.dow), el("span", "dt", k.date));
+    return d;
+  }));
   for (const g of GROUPS) {
     const mine = ROWS.filter((r) => r.group === g.id);
     $(g.head).replaceChildren(...headCells());
@@ -2104,6 +2116,22 @@ $("syncform").addEventListener("submit", (ev) => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden && ls.get("sync:token")) syncNow(); });
 showSync();
 syncNow();
+
+// ---- Phone layout: sideways scrolling in step ----
+// Each section's table scrolls sideways in its own strip. Whenever one moves, the others and the
+// pinned date bar are moved to match, so every crag and the dates stay lined up.
+let SCROLLX = 0;
+const strips = () => GROUPS.map((g) => $(g.wrap));
+function alignStrips(x) {
+  SCROLLX = x;
+  for (const w of strips()) if (Math.abs(w.scrollLeft - x) > 0.5) w.scrollLeft = x;
+  $("dateinner").style.transform = `translateX(${-x}px)`;
+}
+for (const w of strips()) {
+  w.addEventListener("scroll", () => { if (Math.abs(w.scrollLeft - SCROLLX) > 0.5) alignStrips(w.scrollLeft); }, { passive: true });
+}
+// A section that was closed could not be scrolled; line it up when it opens.
+for (const g of GROUPS) $(g.id).addEventListener("toggle", () => { if ($(g.id).open) $(g.wrap).scrollLeft = SCROLLX; });
 
 // ---- Header toggles ----
 function showToggles() {
