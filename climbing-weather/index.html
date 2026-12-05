@@ -150,10 +150,34 @@
   .icon { font-size: 27px; line-height: 1; flex: none; align-self: center; margin: -4px 0 -4px; }
   .meta { font: 500 13.5px/1.3 var(--num); font-variant-numeric: tabular-nums; display: flex; gap: 0 8px; margin-top: 1px; overflow: hidden; }
   .meta span { white-space: nowrap; }
-  .short b { font: 700 12px/1 var(--num); font-variant-numeric: tabular-nums; }
+  .hrs { font: 500 13px/1.3 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; gap: 7px; }
+  .hrs b { font-weight: 700; }
+  .cell.shut { color: var(--muted); background: repeating-linear-gradient(135deg, var(--none) 0 7px, transparent 7px 14px), var(--panel); }
+  #bets { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 22px; }
+  #bets[hidden] { display: none; }
+  .bet { flex: 1 1 200px; min-width: 0; max-width: 310px; display: flex; flex-direction: column; gap: 4px; }
+  .bet .bd { font: 600 16px/1.2 var(--num); margin-bottom: 1px; }
+  .bet .bn { color: var(--muted); font-size: 13px; }
+  button.bb { display: flex; align-items: baseline; gap: 8px; width: 100%; border: 0; border-radius: 8px; padding: 4px 10px; text-align: left; }
+  .bb b { font: 700 16px/1.2 var(--num); font-variant-numeric: tabular-nums; min-width: 34px; }
+  .bb .bname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bb .bh { font: 500 13px var(--num); opacity: .8; }
+  .bb.r3 { background: var(--r3); color: var(--r3-ink); }
+  .bb.r4 { background: var(--r4); color: var(--r4-ink); }
+  .bb.r5 { background: var(--r5); color: var(--r5-ink); }
+  #closedlg { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); padding: 18px 20px; width: min(440px, calc(100vw - 32px)); }
+  #closedlg::backdrop { background: rgba(10, 30, 35, .35); }
+  #closedlg h3 { font: 600 19px/1.2 var(--num); margin: 0 0 8px; }
+  #closedlg ul { margin: 0 0 12px; padding-left: 18px; }
+  #closedlg li { margin-bottom: 4px; }
+  #closedlg li button { font-size: 12px; padding: 1px 9px; }
+  #closeform { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+  #closeform input:not([type=checkbox]) { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px; }
+  #cwhy { flex: 1 1 100%; }
+  #cerr { color: var(--r1-ink); font-size: 13px; }
   .short {
     font-size: 11.5px; line-height: 1.25; opacity: .85; margin-top: 3px;
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden;
   }
   .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
   .score { font: 700 18px/1 var(--num); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -348,6 +372,8 @@
     td { padding: 0 3px; }
     td.msg { grid-column: 1 / -1; padding: 10px 6px; }
     .cell { height: 124px; }
+    .bet { flex-basis: 100%; max-width: none; }
+    button.bb { padding: 7px 12px; }
     .score .w { display: none; }
     button.vote { font-size: 18px; line-height: 28px; padding: 0 5px; }
     .votes { gap: 3px; }
@@ -390,6 +416,7 @@
       <button id="refresh" type="button">Refresh</button>
     </span>
   </header>
+  <section id="bets" aria-label="Best bets" hidden></section>
   <div id="datebar" aria-hidden="true"><div id="dateinner"></div></div>
 
   <details id="travel" class="section">
@@ -445,7 +472,7 @@
     <div class="scale" aria-label="Rating colours">
       <span class="r1">under 20% good</span><span class="r2">20–39%</span><span class="r3">40–59%</span><span class="r4">60–79%</span><span class="r5">80%+</span>
     </div>
-    <span>Each card shows the high and overnight low in °F, daytime rain chance and wind in mph. The bold amount is the precipitation expected in that crag's best 5-hour stretch between sunrise and sunset; hover a card for when that is and the full forecast. The rating uses that amount. The two chips under each crag's name set how far sunshine offsets cold and how much an overhang keeps rain off, and they also steer which 5 hours are picked.</span>
+    <span>Each card shows the high and overnight low in °F, daytime rain chance and wind in mph. Below them, in bold, are the best 5 hours to climb and the rain expected in them. The rating is for those hours. Hover a card for details.</span>
   </div>
 
   <p class="other">
@@ -468,7 +495,7 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
   </p>
   <p class="other">
     Forecast data: National Weather Service (api.weather.gov), same source as the linked pages. Crags outside the US use Open-Meteo for everything.
-    Yesterday's weather and the best-5-hours choice come from Open-Meteo, which can differ from the NWS forecast.
+    Yesterday's weather, the best 5 hours and the ratings come from Open-Meteo, which can differ from the NWS forecast.
   </p>
 
   <details id="about" class="section about">
@@ -488,18 +515,17 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
     <ul>
       <li><b>Sun exposure</b> is the chip under each crag's name. It sets the three sun weights in the table: on a full-sun crag a fully sunny day cancels the cold penalty and doubles the heat penalty, and on a shaded crag sunshine does neither.</li>
       <li><b>Overhang</b> is the second chip. Overhanging walls stay climbable in rain, so their two rain penalties are reduced: by 40% for part overhang and 70% for overhanging.</li>
-      <li><b>Fast-drying rock</b> has the "rain the day before" penalty halved: <span id="drylist"></span>.</li>
+      <li><b>Drying time.</b> Past rain fades over about a day at most crags. It fades faster at <span id="drylist"></span>, and slower at <span id="seeplist"></span>, which seep; there an overhang also helps less against past rain.</li>
+      <li><b>Slick rock</b> is hurt more by humidity: <span id="greasylist"></span>.</li>
+      <li><b>Sun hours.</b> Where it is known when the sun reaches a wall, only those hours count as sunny.</li>
       <li>A crag you add yourself starts at part sun with no rain adjustments.</li>
     </ul>
 
     <h3>The best 5 hours</h3>
-    <p>For each crag and day, every 5-hour stretch between sunrise and sunset is scored and the best one is used. Its precipitation is the bold amount on the card and the rain input above. The score trades off three things:</p>
-    <ul>
-      <li><b>Rain</b> in the stretch, on the same scale and weight as the rain input. An overhang shrinks it by 40% or 70%, so a sheltered crag will accept a wetter stretch if it is warmer or drier in the air.</li>
-      <li><b>Temperature</b>, using the same cold and heat weights as the table, applied to how warm the rock is likely to feel: the air temperature plus up to <span id="sungain"></span>°F for clear sky on a full-sun crag, half that for part sun and nothing for a shaded one.</li>
-      <li><b>Humidity</b> above 65%, which counts for less where sun reaches the rock.</li>
-    </ul>
-    <p>So a full-sun crag leans toward the clearest, warmest hours, a shaded one toward the warmest air, and an overhanging one cares least about showers. Your votes do not change how the stretch is chosen.</p>
+    <p>For each crag and day, every 5-hour stretch between sunrise and sunset is rated with that crag's starting weights, and the best one is used. Everything in the table describes that stretch. Your votes change the rating but not which stretch is picked.</p>
+
+    <h3>Closures</h3>
+    <p>A closed day is hatched, has no rating and is left out of the best bets. To change a crag's closures, press Edit and then ⊘ beside its name.</p>
 
     <h3>Learning from your votes</h3>
     <ul>
@@ -511,15 +537,28 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
 
     <h3>What it does not know</h3>
     <ul>
-      <li>Rain further back than one day, so seepage after a long wet spell is missed.</li>
-      <li>Humidity and dewpoint as inputs to the rating itself. Humidity only helps choose the best 5 hours.</li>
-      <li>When in the day the sun reaches a wall.</li>
+      <li>Rain more than five days ago.</li>
+      <li>What time it is: today's best hours may already be over.</li>
+      <li>How uncertain the forecast is; day eight looks as sure as tomorrow.</li>
     </ul>
 
     <h3>Where the numbers come from</h3>
-    <p>For crags in the US, temperature, wind and rain chance come from the National Weather Service. Hourly precipitation, cloud cover and yesterday's weather come from Open-Meteo, as does everything for crags outside the US.</p>
+    <p>For crags in the US, the highs, lows, wind and rain chance on the cards come from the National Weather Service. The ratings use Open-Meteo's hourly forecast, with temperatures shifted to match the National Weather Service high. Crags outside the US use Open-Meteo for everything.</p>
   </details>
 </main>
+<dialog id="closedlg">
+  <h3 id="closetitle"></h3>
+  <ul id="closelist"></ul>
+  <form id="closeform">
+    <label>From <input id="cfrom" type="date"></label>
+    <label>To <input id="cto" type="date"></label>
+    <label><input id="cyearly" type="checkbox" checked> Every year</label>
+    <input id="cwhy" type="text" placeholder="Reason" aria-label="Reason">
+    <button type="submit">Add closure</button>
+    <span id="cerr" role="status"></span>
+  </form>
+  <form method="dialog"><button>Done</button></form>
+</dialog>
 <div id="tip" role="tooltip"></div>
 <div id="pop" role="tooltip"></div>
 <div id="vals" role="tooltip"></div>
@@ -531,35 +570,65 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
 // shelter (0, 0.4 or 0.7): first guess at overhang - none, part or full. It can be changed on the page.
 //   It is how much of the rain and day-before penalties the starting guess ignores, for overhanging
 //   walls that stay climbable while it rains. 0 = fully exposed, 1 = rain doesn't matter.
-// fastDry (0-1): how much of the "rain the day before" penalty it ignores, for quick-drying rock.
+// dryDays: how slowly past rain stops mattering, in days (default 1). 0.5 = dries fast, 2.5 = seeps for days.
+// seep: water keeps running out of the rock, so an overhang helps less against past rain.
+// greasy: slick rock that suffers more than most from humid air. sandstone: must not be climbed wet.
+// sunHours: [from, to] clock hours in which the sun can reach the wall.
+// at, elev: the wall's own position and elevation in metres, for forecasts (lat/lon stay the crag's id).
+// closed: when it can't be climbed: [{ from, to, why }], "MM-DD" for every year or "YYYY-MM-DD" for once.
 // sun (0, 0.5 or 1): first guess at sun exposure - shaded, part sun or full sun. It sets how much sunshine
 //   offsets cold and worsens heat in the starting guess. It can be changed on the page, per crag.
 // group: which table a built-in crag sits in: "home" (the default) or "regional".
 // intl: true for crags outside NWS coverage (it is also detected automatically). url: where the name links to.
 const CRAGS = [
-  { name: "Little Si",       lat: 47.4988, lon: -121.7541, shelter: 0.7, sun: 0 },  // World Wall: documented as climbable in rain, seeps after long wet spells
-  { name: "Ryan's Wall",     lat: 48.6666, lon: -121.2793, shelter: 0.4, sun: 0 },  // gently overhanging; one report of dry rock in rain at Newhalem
-  { name: "Helm's Deep",     lat: 47.537,  lon: -121.602,  shelter: 0.4, sun: 0 },  // steep and overhanging; rain behaviour unconfirmed
-  { name: "Nevermind",       lat: 47.4357, lon: -121.6632, shelter: 0.7, sun: 0 },  // steep, overhanging routes; rain behaviour unconfirmed
-  { name: "Index",           lat: 47.8218, lon: -121.5645, sun: 1 },
-  { name: "Vantage",         lat: 47.0224, lon: -119.9728, fastDry: 0.5, sun: 1 },  // desert basalt
+  // World Wall I and II: gently overhanging, slippery rock; WW1 gets sun about 9am-1pm, WW2 about 10am-5pm; seeps after long rain.
+  { name: "Little Si",       lat: 47.4988, lon: -121.7541, elev: 335, shelter: 0.7, sun: 0, sunHours: [9, 15], dryDays: 2, seep: true, greasy: true },
+  { name: "Ryan's Wall",     lat: 48.6666, lon: -121.2793, elev: 215, shelter: 0.4, sun: 0, sunHours: [11, 24],
+    closed: [{ from: "03-01", to: "07-15", why: "Peregrine nesting closure (usual dates; check with the park)" }] },
+  // Steep and long; in shade from about noon.
+  { name: "Helm's Deep",     lat: 47.537,  lon: -121.602,  elev: 704, shelter: 0.4, sun: 0, sunHours: [0, 12] },
+  // Always shaded; some routes stay dry in a shower, but the upper cliff "seeps endlessly after rain".
+  { name: "Nevermind",       lat: 47.4357, lon: -121.6632, elev: 548, shelter: 0.7, sun: 0, dryDays: 2.5, seep: true, greasy: true },
+  // South-facing, mostly just under vertical; many routes seep for a few days after heavy rain.
+  { name: "Index",           lat: 47.8218, lon: -121.5645, elev: 200, sun: 1, dryDays: 2, seep: true },
+  { name: "Vantage",         lat: 47.0224, lon: -119.9728, dryDays: 0.5, sun: 1,
+    closed: [{ from: "2026-05-16", to: "2027-04-30", why: "Access road closed by a rockslide; repair hoped for spring 2027. Check before going" }] },
   { name: "Leavenworth",     lat: 47.5460, lon: -120.6989, sun: 1 },
-  { name: "Keechelus Ridge", lat: 47.3622, lon: -121.3031, fastDry: 0.5, sun: 1 },  // documented as quick-drying, southeast face
+  // Southeast-facing, quick-drying, but reached by unplowed forest roads.
+  { name: "Keechelus Ridge", lat: 47.3622, lon: -121.3031, elev: 1412, dryDays: 0.5, sun: 1, sunHours: [0, 15],
+    closed: [{ from: "11-15", to: "06-15", why: "Forest road usually snowed in (approximate dates)" }] },
   // Outside the US there is no NWS forecast, so these two use Open-Meteo throughout and link to Environment Canada.
   { name: "Squamish",        lat: 49.6795, lon: -123.1456, sun: 1, group: "regional", intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.680,-123.146" },
-  { name: "Skaha",           lat: 49.4353, lon: -119.5625, sun: 1, group: "regional", intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.435,-119.563" },
+  { name: "Skaha",           lat: 49.4353, lon: -119.5625, sun: 1, dryDays: 0.5, group: "regional", intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.435,-119.563" },
   { name: "Smith Rock",      lat: 44.3678, lon: -121.1391, sun: 1, group: "regional" },
-  { name: "Mount Erie",      lat: 48.4531, lon: -122.6257, fastDry: 0.5, sun: 1 },  // documented as quick-drying
+  { name: "Mount Erie",      lat: 48.4531, lon: -122.6257, dryDays: 0.5, sun: 1 },  // Olympic rain shadow, quick-drying
 ];
+// The same kind of facts for crags added on the page, by crag id.
+const FACTS = {
+  "36.1407,-115.4245": { sandstone: true, dryDays: 2 },            // Red Rock: fragile when wet, can stay wet for days
+  "36.6613,-113.9962": { sun: 0.5, sunHours: [0, 12] },            // The Grail: afternoon shade, little sun in winter
+  "37.654,-83.696":    { shelter: 0.7 },                           // Red River Gorge: plenty of big overhangs
+};
+const fact = (row, k) => (row.c[k] !== undefined ? row.c[k] : (FACTS[row.id] || {})[k]);
 
 // ---- Rating model -------------------------------------------------------
 // Logistic model over these inputs. PRIOR is the starting guess; votes adjust
 // it with a small shared correction plus a larger per-crag correction.
-const FEATURES = ["base", "rain in the best 5 daylight hours", "rain the day before", "cold (below 50°)", "heat (above 78°)", "wind", "sun",
-  "sunny while cold", "sunny while hot"];
-// The last three (sun and the two sun interactions) are placeholders here: buildPriors() sets them from each crag's exposure.
-const PRIOR    = [ 2.0,   -5.0,          -2.0,                  -2.0,               -0.8,               -0.3,   0.45,  1.0,  -0.4 ];
+// Every input describes the crag's best 5-hour window (see windowFor), not the whole day.
+const PRIOR = [
+  2.2,    // 0 baseline
+  -5.0,   // 1 rain in the window
+  -2.0,   // 2 wet rock: rain over the previous 5 days, fading with time
+  -2.0,   // 3 cold
+  -0.8,   // 4 heat
+  -0.5,   // 5 wind
+  0.45,   // 6 sun              (6-8 are set per crag from its sun exposure, in buildPriors)
+  1.0,    // 7 sunny while cold
+  -0.4,   // 8 sunny while hot
+  -0.7,   // 9 humidity
+];
 const NF = PRIOR.length;
+const COLD_BELOW = 48, HOT_ABOVE = 76;   // °F, average over the window
 const SHARED_STIFFNESS = 2;   // higher = a vote at one crag affects the others less
 const CRAG_STIFFNESS = 1;     // higher = each crag needs more votes to move off the shared guess
 
@@ -575,7 +644,7 @@ const GROUPS = [
 ];
 const TBODIES = GROUPS.map((g) => document.getElementById(g.body));
 const cragId = (c) => `${c.lat},${c.lon}`;
-const pageUrl = (c) => c.url || (c.intl ? `https://www.windy.com/${c.lat}/${c.lon}` : `https://forecast.weather.gov/MapClick.php?lat=${c.lat}&lon=${c.lon}`);
+const pageUrl = (c) => c.url || (c.intl ? `https://www.windy.com/${c.lat}/${c.lon}` : `https://forecast.weather.gov/MapClick.php?lat=${(c.at || [c.lat])[0]}&lon=${c.at ? c.at[1] : c.lon}`);
 
 // Everything the page should remember (and include in a backup) is saved under a key starting "cw:".
 // Other keys, such as "grid:...", are caches that can be rebuilt and are left out of backups.
@@ -714,10 +783,12 @@ for (const v of Object.values(VOTES)) {
   if (v && Array.isArray(v.x) && v.x.length === 7) v.x.push(v.x[3] * v.x[6], v.x[4] * v.x[6]);
 }
 // Drop anything that isn't a usable vote (for example from a hand-edited or mismatched backup).
+// `x` keeps the 9-input form that older copies of this page read; `x2` is what the model uses now.
 for (const k of Object.keys(VOTES)) {
   const v = VOTES[k];
-  if (!v || !Array.isArray(v.x) || v.x.length !== NF || !v.x.every(Number.isFinite) || typeof v.up !== "boolean") delete VOTES[k];
-}   // "<cragId>|<date>" -> { x: [features], up: bool, t: ms }
+  if (!v || !Array.isArray(v.x) || v.x.length !== 9 || !v.x.every(Number.isFinite) || typeof v.up !== "boolean") delete VOTES[k];
+}   // "<cragId>|<date>" -> { x, x2, up, t: ms, raw }
+const voteInputs = (v) => (Array.isArray(v.x2) && v.x2.length === NF && v.x2.every(Number.isFinite) ? v.x2 : null);
 let SNAPS = store("cw:snaps") || {};   // cragId -> date -> last seen { day, night } forecast
 let MODEL = { g: new Array(NF).fill(0), d: {} };
 let HIDDEN = store("cw:hidden") || [];   // built-in crags removed on the page: [cragId]
@@ -749,10 +820,10 @@ let RENDERING = false;
 const PRIORS = {};
 let EXPO = store("cw:exposure") || {};   // sun exposure changed on the page: cragId -> 0, 0.5 or 1
 const EXPO_LEVELS = [[0, "shaded", "☁"], [0.5, "part sun", "⛅"], [1, "full sun", "☀"]];
-const exposureOf = (row) => (EXPO[row.id] != null ? EXPO[row.id] : row.c.sun != null ? row.c.sun : 0.5);
+const exposureOf = (row) => (EXPO[row.id] != null ? EXPO[row.id] : fact(row, "sun") != null ? fact(row, "sun") : 0.5);
 let SHELTER = store("cw:shelter") || {};   // overhang changed on the page: cragId -> 0, 0.4 or 0.7
 const SHELTER_LEVELS = [[0, "no overhang", ""], [0.4, "part overhang", "☂"], [0.7, "overhanging", "☂"]];
-const shelterOf = (row) => (SHELTER[row.id] != null ? SHELTER[row.id] : row.c.shelter || 0);
+const shelterOf = (row) => (SHELTER[row.id] != null ? SHELTER[row.id] : fact(row, "shelter") || 0);
 // The level a value sits closest to, so a setting saved under different levels still shows sensibly.
 const nearestLevel = (levels, v) => levels.reduce((best, l) => (Math.abs(l[0] - v) < Math.abs(best[0] - v) ? l : best));
 function cycleShelter(row) {
@@ -764,17 +835,19 @@ function cycleShelter(row) {
   render();
 }
 
+function priorOf(row) {
+  const e = exposureOf(row), sh = shelterOf(row), w = PRIOR.slice();
+  w[1] *= 1 - sh;
+  w[2] *= 1 - sh * (fact(row, "seep") ? 0.4 : 1);
+  if (fact(row, "sandstone")) { w[1] = -6; w[2] = -6; }
+  w[6] = 0.3 + 0.3 * e;   // sun in general matters a little everywhere, more where it reaches the rock
+  w[7] = -PRIOR[3] * e;   // full sun on a full-sun crag cancels the cold penalty; on a shaded crag it does nothing
+  w[8] = -0.8 * e;        // and it doubles the heat penalty
+  if (fact(row, "greasy")) w[9] *= 1.7;
+  return w;
+}
 function buildPriors() {
-  for (const row of ROWS) {
-    const c = row.c, e = exposureOf(row), w = PRIOR.slice();
-    const sh = shelterOf(row);
-    w[1] *= 1 - sh;
-    w[2] *= (1 - sh) * (1 - (c.fastDry || 0));
-    w[6] = 0.3 + 0.3 * e;   // sun in general matters a little everywhere, more where it reaches the rock
-    w[7] = -PRIOR[3] * e;   // full sun on a full-sun crag cancels the cold penalty; on a shaded crag it does nothing
-    w[8] = -0.8 * e;        // and it doubles the heat penalty
-    PRIORS[row.id] = w;
-  }
+  for (const row of ROWS) PRIORS[row.id] = priorOf(row);
 }
 buildPriors();
 const priorFor = (id) => PRIORS[id] || PRIOR;
@@ -798,32 +871,20 @@ function sunniness(text) {
 }
 const pop = (p) => (p && p.probabilityOfPrecipitation && p.probabilityOfPrecipitation.value) || 0;
 
-// Rain input, 0 to 1: the precipitation in the crag's best 5 daylight hours (see windowFor), on a square-root scale so
-// light amounts still count (0.02 in = 0.28, 0.07 in = 0.53, 0.25 in or more = 1).
-// If that amount is unavailable, the NWS rain chance stands in.
-const rainInput = (d, dry) => dry ? Math.min(1, Math.sqrt(dry.amount / 0.25)) : pop(d) / 100;
+// Rain amounts become inputs on a square-root scale, so light rain still counts.
+const rainScale = (amount, full) => Math.min(1, Math.sqrt(Math.max(0, amount) / full));
 
-// Sun, 0 to 1: the clear-sky share of the daylight hours from hourly cloud cover; the one-line
-// forecast description stands in when that is unavailable.
-function sunInput(d, ex) {
-  if (ex && ex.cloud && ex.rise != null && ex.set != null) {
-    const v = ex.cloud.filter((c, h) => c != null && h >= ex.rise && h <= ex.set);
-    if (v.length) return 1 - v.reduce((t, c) => t + c, 0) / v.length / 100;
-  }
-  return sunniness(d.shortForecast);
-}
-
-function features(slot, prev, dry, ex) {
-  const d = slot.day;
-  const before = prev ? Math.max(pop(prev.day), pop(prev.night)) : 0;
+// Stand-in inputs when the hourly data is missing: the NWS day as a whole.
+function dayInputs(slot, prev) {
+  const d = slot.day, T = d.temperature - 2;
   const wind = Math.max(0, ...(String(d.windSpeed || "").match(/\d+/g) || []).map(Number));
-  const T = d.temperature;
-  const cold = Math.max(0, 50 - T) / 10, hot = Math.max(0, T - 78) / 10, sun = sunInput(d, ex);
-  return [1, rainInput(d, dry), before / 100, cold, hot, wind / 10, sun, cold * sun, hot * sun];
+  const cold = Math.max(0, COLD_BELOW - T) / 10, hot = Math.max(0, T - HOT_ABOVE) / 10, sun = sunniness(d.shortForecast);
+  return [1, pop(d) / 100, prev ? 0.5 * Math.max(pop(prev.day), pop(prev.night)) / 100 : 0, cold, hot, wind / 10, sun, cold * sun, hot * sun, 0.4];
 }
 
 function train() {
-  const votes = Object.entries(VOTES).map(([k, v]) => ({ id: k.split("|")[0], x: v.x, y: v.up ? 1 : 0 }));
+  // A vote waiting to be rebuilt (see rebuildVotes) sits out until it is.
+  const votes = Object.entries(VOTES).map(([k, v]) => ({ id: k.split("|")[0], x: voteInputs(v), y: v.up ? 1 : 0 })).filter((v) => v.x);
   const g = new Array(NF).fill(0), d = {};
   for (const v of votes) d[v.id] = d[v.id] || new Array(NF).fill(0);
   if (votes.length) {
@@ -861,7 +922,7 @@ function predict(id, x) {
 function vote(id, date, x, up, raw) {
   const key = id + "|" + date;
   if (VOTES[key] && VOTES[key].up === up) delete VOTES[key];
-  else VOTES[key] = { x, up, t: Date.now(), raw };
+  else VOTES[key] = { x: x.slice(0, 9), x2: x, up, t: Date.now(), raw };
   store("cw:votes", VOTES);
   train();
   render();
@@ -881,13 +942,15 @@ async function getJson(url, tries = 3) {
   }
 }
 
+const spot = (c) => c.at || [c.lat, c.lon];   // where to ask for the forecast
 async function forecastFor(c) {
-  const key = `grid:${c.lat},${c.lon}`;
+  const [lat, lon] = spot(c);
+  const key = `grid:${lat},${lon}`;
   let url = store(key);
   if (url) {
     try { const fc = await getJson(url, 2); GRID_URL[cragId(c)] = url; return fc; } catch (e) { /* grid may have moved; look it up again */ }
   }
-  const pt = await getJson(`https://api.weather.gov/points/${c.lat.toFixed(4)},${c.lon.toFixed(4)}`);
+  const pt = await getJson(`https://api.weather.gov/points/${lat},${lon}`);
   url = pt.properties.forecast;
   store(key, url);
   GRID_URL[cragId(c)] = url;
@@ -938,10 +1001,11 @@ const WMO = { 0: "Sunny", 1: "Mostly Sunny", 2: "Partly Cloudy", 3: "Cloudy", 45
 
 async function fetchPast(rows) {
   const q = new URLSearchParams({
-    latitude: rows.map((r) => r.c.lat).join(","), longitude: rows.map((r) => r.c.lon).join(","),
+    latitude: rows.map((r) => spot(r.c)[0]).join(","), longitude: rows.map((r) => spot(r.c)[1]).join(","),
+    elevation: rows.map((r) => (r.c.elev != null ? r.c.elev : "nan")).join(","),
     daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,precipitation_probability_max,wind_speed_10m_max,weather_code,sunrise,sunset",
     hourly: "precipitation,snowfall,cloud_cover,temperature_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,precipitation_probability",
-    past_days: "2", forecast_days: String(DAYS), temperature_unit: "fahrenheit", wind_speed_unit: "mph",
+    past_days: "7", forecast_days: String(DAYS), temperature_unit: "fahrenheit", wind_speed_unit: "mph",
     precipitation_unit: "inch", timezone: "auto",
   });
   let data = await getJson("https://api.open-meteo.com/v1/forecast?" + q, 2);
@@ -1028,46 +1092,110 @@ function hourlyPrecip(loc) {
   return out;
 }
 
-// ---- Choosing the day's best 5 daylight hours for a crag ----
-// Every 5-hour stretch between sunrise and sunset gets a cost, and the cheapest one is the window.
-// The cost trades off rain, temperature and humidity, and depends on the crag's two chips:
-//   rain      the stretch's precipitation on the same square-root scale the rating uses; an overhang
-//             shrinks this term (by 40% or 70%), so a sheltered crag will take a wet but warm stretch
-//   cold/heat from the "felt" temperature: the air temperature plus up to SUN_GAIN degrees for clear sky
-//             on a full-sun crag, and nothing added on a shaded one
-//   humidity  above 65%; it counts for less where sun reaches the rock, since sun dries it
-// The weights for rain, cold and heat are the rating's own starting weights, so the two agree.
-// All hourly values here are Open-Meteo's (precipitation is the total for the hour starting at that index).
-const WINDOW_HOURS = 5;
-const SUN_GAIN = 12;       // °F that full, clear sun adds to how warm a full-sun crag feels
-const HUMID_COST = 1.0;    // cost of a stretch at 100% humidity, relative to the weights below
+// ---- Choosing the day's best 5 daylight hours for a crag, and the rating inputs for them ----
+// Every 5-hour stretch between sunrise and sunset is turned into the rating's inputs and scored with the
+// crag's starting weights; the best one is the window. So the choice and the rating always agree.
+// Hourly values are Open-Meteo's, with temperatures shifted so the day's high matches the NWS forecast.
+const WINDOW_HOURS = 5, WET_DAYS = 5;
+const shiftDate = (key, days) => { const d = new Date(key + "T12:00"); d.setDate(d.getDate() + days); return ymd(d); };
+
+// Rain (inches) still "in the rock" at a given hour: the last WET_DAYS days, fading by the crag's drying time.
+function wetness(row, key, hour) {
+  const tau = 24 * (fact(row, "dryDays") || 1);
+  let sum = 0;
+  for (let d = 0; d <= WET_DAYS; d++) {
+    const ex = row.extra[shiftDate(key, -d)];
+    if (!ex) continue;
+    for (let h = 0; h < 24; h++) {
+      const age = d * 24 + hour - h;
+      if (age > 0 && ex.hours[h]) sum += ex.hours[h] * Math.exp(-age / tau);
+    }
+  }
+  return sum;
+}
+
 function windowFor(row, key) {
   const ex = row.extra && row.extra[key];
   if (!ex || ex.rise == null || ex.set == null) return null;
-  const e = exposureOf(row), sh = shelterOf(row), tag = `${key}|${e}|${sh}`;
+  const om = (row.omHourly && row.omHourly[key]) || {};
+  const slot = row.slots && row.slots[key], high = slot && slot.day ? slot.day.temperature : null;
+  const e = exposureOf(row), sh = shelterOf(row), tag = `${key}|${e}|${sh}|${high}`;
   row._win = row._win || {};
   if (tag in row._win) return row._win[tag];
-  const om = row.omHourly && row.omHourly[key];
-  // Temperature, humidity and cloud are sampled on the hour: a 10am-3pm stretch averages 10, 11, 12, 1, 2 and 3.
-  const mean = (a, from) => {
-    const v = a ? a.slice(from, from + WINDOW_HOURS + 1).filter((x) => x != null) : [];
+  const temps = (om.temp || []).filter((v) => v != null);
+  if (!temps.length) return null;
+  const shift = high == null ? 0 : high - Math.max(...temps);
+  // Sampled on the hour: a 10am-3pm stretch averages 10, 11, 12, 1, 2 and 3.
+  const mean = (a, from, f = (v) => v) => {
+    const v = [];
+    for (let h = from; h <= from + WINDOW_HOURS; h++) if (a && a[h] != null) v.push(f(a[h], h));
     return v.length ? v.reduce((t, x) => t + x, 0) / v.length : null;
   };
+  const [sunFrom, sunTo] = fact(row, "sunHours") || [0, 24];
+  const weights = priorOf(row);
   let best = null;
   for (let from = Math.ceil(ex.rise); from + WINDOW_HOURS <= Math.floor(ex.set); from++) {
     const wet = ex.hours.slice(from, from + WINDOW_HOURS);
     if (wet.length < WINDOW_HOURS || wet.some((v) => v == null)) continue;
-    const amount = wet.reduce((t, v) => t + v, 0);
-    const cloud = mean(ex.cloud, from), temp = mean(om && om.temp, from), rh = mean(om && om.rh, from);
-    const clear = cloud == null ? 0.5 : 1 - cloud / 100;
-    const felt = temp == null ? null : temp + SUN_GAIN * e * clear;
-    const cost = -PRIOR[1] * (1 - sh) * Math.min(1, Math.sqrt(amount / 0.25))
-      + (felt == null ? 0 : -PRIOR[3] * Math.max(0, 50 - felt) / 10 - PRIOR[4] * Math.max(0, felt - 78) / 10)
-      + (rh == null ? 0 : HUMID_COST * Math.max(0, rh - 65) / 35 * (1 - 0.5 * e * clear));
-    if (!best || cost < best.cost - 1e-9) best = { amount, start: from, end: from + WINDOW_HOURS, temp, rh, clear, cost };
+    const amount = wet.reduce((t, v) => t + v, 0), before = wetness(row, key, from);
+    const temp = mean(om.temp, from) + shift, rh = mean(om.rh, from), wind = mean(om.wind, from) || 0;
+    const sun = mean(ex.cloud, from, (c, h) => (h >= sunFrom && h <= sunTo ? 1 - c / 100 : 0)) || 0;
+    const cold = Math.max(0, COLD_BELOW - temp) / 10, hot = Math.max(0, temp - HOT_ABOVE) / 10;
+    const x = [1, rainScale(amount, 0.25), rainScale(before, 1), cold, hot, wind / 10, sun, cold * sun, hot * sun,
+      rh == null ? 0.4 : Math.max(0, rh - 65) / 35];
+    const score = x.reduce((t, v, j) => t + v * weights[j], 0);
+    if (!best || score > best.score + 1e-9) best = { amount, before, start: from, end: from + WINDOW_HOURS, temp, rh, wind, sun, x, score };
   }
   return (row._win[tag] = best);
 }
+
+// ---- Rebuilding votes cast before the model used window inputs ----
+// Open-Meteo keeps its past forecasts, so each old vote is worked out again from the forecast as it
+// stood on the day the vote was cast. The result is saved with the vote, so this happens once.
+async function rebuildVotes() {
+  const todo = {};
+  for (const [k, v] of Object.entries(VOTES)) if (!voteInputs(v)) (todo[k.split("|")[0]] = todo[k.split("|")[0]] || []).push([k.split("|")[1], v]);
+  let done = 0;
+  for (const [id, list] of Object.entries(todo)) {
+    try {
+      const real = ROWS.find((r) => r.id === id), [lat, lon] = id.split(",").map(Number);
+      const c = real ? real.c : CRAGS.find((x) => cragId(x) === id) || { lat, lon };
+      const at = spot(c), dates = list.map(([d]) => d).sort();
+      const leadOf = (date, t) => Math.max(0, Math.min(7, Math.round((Date.parse(date + "T12:00") - Date.parse(ymd(new Date(t)) + "T12:00")) / 864e5)));
+      const suffix = (n) => (n ? `_previous_day${n}` : "");
+      const fields = ["precipitation", "cloud_cover", "temperature_2m", "relative_humidity_2m", "wind_speed_10m"];
+      const leads = [...new Set(list.map(([d, v]) => leadOf(d, v.t)))];
+      const q = new URLSearchParams({ latitude: at[0], longitude: at[1], start_date: shiftDate(dates[0], -WET_DAYS), end_date: shiftDate(dates[dates.length - 1], 1),
+        hourly: leads.flatMap((n) => fields.map((f) => f + suffix(n))).join(","), daily: "sunrise,sunset", timezone: "auto",
+        temperature_unit: "fahrenheit", wind_speed_unit: "mph", precipitation_unit: "inch" });
+      if (c.elev != null) q.set("elevation", c.elev);
+      const got = await getJson("https://previous-runs-api.open-meteo.com/v1/forecast?" + q, 2);
+      for (const [date, v] of list) {
+        const sfx = suffix(leadOf(date, v.t)), none = got.daily.time.map(() => null), hourly = { time: got.hourly.time };
+        for (const f of fields) hourly[f] = got.hourly[f + sfx];
+        const loc = { hourly, daily: { ...got.daily, temperature_2m_max: none } };
+        // The high shown when voting: saved with newer votes, recoverable from the cold input in older ones.
+        const high = v.raw && v.raw.high != null ? v.raw.high : v.x[3] > 0 ? 50 - 10 * v.x[3] : null;
+        const row = { id, c, extra: hourlyPrecip(loc), omHourly: omForecast(loc).hourly, slots: high == null ? null : { [date]: { day: { temperature: high } } } };
+        const w = windowFor(row, date), live = VOTES[id + "|" + date];
+        if (w && live && live.t === v.t) { live.x2 = w.x; done++; }
+      }
+    } catch (e) { /* try again on the next load */ }
+  }
+  if (done) { store("cw:votes", VOTES); train(); render(); }
+}
+
+// ---- Closures ----
+let CLOSURES = store("cw:closures") || {};   // closures changed on the page: cragId -> [{ from, to, why }]
+const closuresOf = (row) => CLOSURES[row.id] || fact(row, "closed") || [];
+function closedOn(row, key) {
+  return closuresOf(row).find(({ from, to }) => {
+    if (from.length === 10) return key >= from && key <= to;
+    const md = key.slice(5);
+    return from <= to ? md >= from && md <= to : md >= from || md <= to;   // the second form wraps the new year
+  }) || null;
+}
+
 const hourLabel = (h) => (h % 12 || 12) + (h % 24 < 12 ? "am" : "pm");
 const compass = (deg) => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(deg / 22.5) % 16];
 const inches = (x) => (x < 0.005 ? "0" : x.toFixed(2)) + " in";
@@ -1175,18 +1303,23 @@ function dayCell(row, key, slot, prev) {
     w.append(el("span", "u", " mph"));   // unit is dropped on narrow cards so rain and wind stay on one line
     meta.append(w);
   }
-  const short = el("div", "short");
-  const dry = slot.day && windowFor(row, key);
-  if (dry) short.append(el("b", "", inches(dry.amount)), " ");
-  short.append((slot.day ? "" : "Night: ") + main.shortForecast);
-  cell.append(top, meta, short);
+  const dry = slot.day && windowFor(row, key), shut = closedOn(row, key);
+  cell.append(top, meta);
+  if (dry) {
+    const hrs = el("div", "hrs");
+    hrs.append(el("b", "", `${dry.start % 12 || 12}–${dry.end % 12 || 12}`), dry.amount < 0.005 ? "dry" : inches(dry.amount));
+    cell.append(hrs);
+  }
+  cell.append(el("div", "short", shut ? shut.why : (slot.day ? "" : "Night: ") + main.shortForecast));
   const day = KEYS.find((k) => k.key === key);
   const info = {
     row, key, recorded: !!slot.recorded,
     title: `${row.c.name}, ${day ? `${day.dow} ${day.date}` : key}`,
     rating: null,
-    dry: dry ? `Best ${WINDOW_HOURS} daylight hours: ${hourLabel(dry.start)}–${hourLabel(dry.end)}, ${inches(dry.amount)} of precipitation` +
-      (dry.temp == null ? "" : `, about ${Math.round(dry.temp)}°`) + (dry.rh == null ? "" : `, ${Math.round(dry.rh)}% humidity`) : null,
+    shut: shut && shut.why,
+    dry: dry ? `Best ${WINDOW_HOURS} hours: ${hourLabel(dry.start)}–${hourLabel(dry.end)}, about ${Math.round(dry.temp)}°, ${inches(dry.amount)} of precipitation, ` +
+      (dry.rh == null ? "" : `${Math.round(dry.rh)}% humidity, `) + `${Math.round(dry.wind)} mph wind. ` +
+      (dry.before < 0.02 ? "Rock should be dry from earlier rain." : dry.before < 0.15 ? "Rock may be a little damp from earlier rain." : "Rock likely wet or seeping from earlier rain.") : null,
     parts: [slot.day, slot.night].filter(Boolean).map((p) => ({ name: p.name, text: p.detailedForecast })),
   };
   // Day label inside the card, shown only in the phone layout where there is no column header.
@@ -1196,27 +1329,28 @@ function dayCell(row, key, slot, prev) {
 
   if (slot.day) {
     const ex = row.extra && row.extra[key];
-    const x = features(slot, prev, dry, ex);
+    const x = dry ? dry.x : dayInputs(slot, prev);
     const r1 = (a) => (a ? a.map((v) => (v == null ? null : Math.round(v * 10) / 10)) : null);
     const hourly = hourlyOf(row, key).hr;
     const rawNow = () => ({
       v: 1, recorded: !!slot.recorded, high: slot.day.temperature, low: slot.night ? slot.night.temperature : slot.day.low,
       rainChance: pop(slot.day), wind: slot.day.windSpeed, description: slot.day.shortForecast,
       rainChanceDayBefore: prev ? Math.max(pop(prev.day), pop(prev.night)) : null,
-      window: dry ? { amount: dry.amount, start: dry.start, end: dry.end, temp: dry.temp, humidity: dry.rh, clear: dry.clear, cost: dry.cost } : null,
+      window: dry ? { amount: dry.amount, before: dry.before, start: dry.start, end: dry.end, temp: dry.temp, humidity: dry.rh, wind: dry.wind, sun: dry.sun } : null,
       sunrise: ex ? ex.rise : null, sunset: ex ? ex.set : null,
       precipByHour: ex ? ex.hours : null, snowByHour: ex ? ex.snow : null, cloudByHour: ex ? ex.cloud : null,
       hourlySource: hourlyOf(row, key).source,
       nwsByHour: hourly ? Object.fromEntries(Object.entries(hourly).map(([k, a]) => [k, r1(a)])) : null,
-      exposure: exposureOf(row), shelter: shelterOf(row), fastDry: row.c.fastDry || 0,
+      exposure: exposureOf(row), shelter: shelterOf(row), dryDays: fact(row, "dryDays") || 1,
     });
     const p = predict(row.id, x);
     const mine = VOTES[row.id + "|" + key];
-    cell.classList.add("rated", "r" + Math.min(5, 1 + Math.floor(p * 5)));   // five 20-point bands
+    if (shut) cell.classList.add("shut");
+    else cell.classList.add("rated", "r" + Math.min(5, 1 + Math.floor(p * 5)));   // five 20-point bands
     cell.style.setProperty("--p", Math.round(p * 100) + "%");
     const foot = el("div", "foot");
-    const score = el("span", "score", Math.round(p * 100) + "%");
-    score.append(el("span", "w", " good"));
+    const score = el("span", "score", shut ? "Closed" : Math.round(p * 100) + "%");
+    if (!shut) score.append(el("span", "w", " good"));
     foot.append(score);
     const btns = el("span", "votes");
     for (const up of [true, false]) {
@@ -1233,6 +1367,7 @@ function dayCell(row, key, slot, prev) {
     cell.append(foot);
     info.rating = `${slot.recorded ? "Rated" : "Predicted"} ${Math.round(p * 100)}% good` + (mine ? `, you voted ${mine.up ? "👍" : "👎"}` : "");
     info.band = "r" + Math.min(5, 1 + Math.floor(p * 5));
+    if (shut) { info.rating = "Closed"; info.band = ""; }
   }
   return td;
 }
@@ -1287,7 +1422,12 @@ function render() {
     rm.title = "Remove";
     rm.setAttribute("aria-label", "Remove " + row.c.name);
     rm.addEventListener("click", () => removeCrag(row.id));
-    sub.append(ren, rm);
+    const cl = el("button", "ren", "⊘");
+    cl.type = "button";
+    cl.title = "Closures and seasons";
+    cl.setAttribute("aria-label", "Closures for " + row.c.name);
+    cl.addEventListener("click", () => openClosures(row));
+    sub.append(ren, cl, rm);
     const lvl = EXPO_LEVELS.find(([v]) => v === exposureOf(row)) || EXPO_LEVELS[1];
     const expo = el("button", "expo", `${lvl[2]} ${lvl[1]}`);
     expo.type = "button";
@@ -1347,9 +1487,92 @@ function render() {
     b.addEventListener("click", () => restoreBuiltin(cragId(c)));
     return b;
   }));
+  renderBets();
   const n = Object.keys(VOTES).length;
   $("votecount").textContent = n === 0 ? "No votes yet, so ratings are the starting guess." : `Ratings tuned by ${n} vote${n === 1 ? "" : "s"}.`;
   restorePin();
+}
+
+// ---- Best bets ----
+// The top crags for the next two days and the coming weekend. Home crags lead; a regional crag is
+// added only when it beats them. Travel crags and closed days are left out, and so is today once
+// there are fewer than 3 hours of daylight left.
+function renderBets() {
+  const now = new Date().getHours() + new Date().getMinutes() / 60;
+  const days = KEYS.filter((k) => k.offset >= 0);
+  const lit = ROWS.map((r) => r.extra && r.extra[days[0].key]).find(Boolean);
+  if (lit && lit.set - now < 3) days.shift();
+  const weekend = days.filter((k) => k.weekend).slice(0, 2);
+  const picks = days.filter((k, i) => i < 2 || weekend.includes(k));
+  const box = $("bets"), out = [];
+  for (const k of picks) {
+    const i = KEYS.indexOf(k);
+    const rate = (r) => {
+      const slot = r.slots && r.slots[k.key];
+      if (!slot || !slot.day || closedOn(r, k.key)) return null;
+      const w = windowFor(r, k.key);
+      return { r, w, p: predict(r.id, w ? w.x : dayInputs(slot, r.slots[KEYS[i - 1].key])) };
+    };
+    const ranked = (g) => ROWS.filter((r) => r.group === g).map(rate).filter(Boolean).sort((a, b) => b.p - a.p);
+    const home = ranked("home"), far = ranked("regional")[0];
+    if (!home.length && !far) continue;
+    let top = home.filter((b) => b.p >= 0.5).slice(0, 3);
+    if (far && far.p >= 0.5 && (!top.length || far.p > top[0].p)) top = [...top.slice(0, 2), far];
+    const col = el("div", "bet");
+    col.append(el("div", "bd", k.dow === "Today" ? "Today" : `${k.dow} ${k.date.replace(/^\D+/, "")}`));
+    if (!top.length) {
+      const b = [...home, far].filter(Boolean).sort((a, c) => c.p - a.p)[0];
+      col.append(el("div", "bn", `Nothing good. Best is ${b.r.c.name}, ${Math.round(b.p * 100)}%`));
+    }
+    for (const b of top) {
+      const btn = el("button", "bb r" + Math.min(5, 1 + Math.floor(b.p * 5)));
+      btn.type = "button";
+      btn.append(el("b", "", Math.round(b.p * 100) + "%"), el("span", "bname", b.r.c.name + (b.r.group === "regional" ? " (far)" : "")),
+        el("span", "bh", b.w ? `${b.w.start % 12 || 12}–${b.w.end % 12 || 12}` : ""));
+      btn.addEventListener("click", () => {
+        $(b.r.group).open = true;
+        const cell = [...document.querySelectorAll(".cell")].find((c) => c.dataset.pid === b.r.id + "|" + k.key);
+        if (!cell) return;
+        cell.scrollIntoView({ block: "center", inline: "center" });
+        if (PIN !== cell.dataset.pid) setPin(cell);
+      });
+      col.append(btn);
+    }
+    out.push(col);
+  }
+  box.hidden = out.length === 0;
+  box.replaceChildren(...out);
+}
+
+// ---- Closures dialog (opened from a crag's ⊘ in edit mode) ----
+function openClosures(row) {
+  const dlg = $("closedlg");
+  const save = (list) => { CLOSURES[row.id] = list; store("cw:closures", CLOSURES); draw(); render(); };
+  const draw = () => {
+    const list = closuresOf(row);
+    const items = list.map((c, i) => {
+      const li = el("li", "", `${c.from} to ${c.to}${c.from.length === 5 ? ", every year" : ""}: ${c.why} `);
+      const b = el("button", "", "Remove");
+      b.type = "button";
+      b.addEventListener("click", () => save(list.filter((_, j) => j !== i)));
+      li.append(b);
+      return li;
+    });
+    $("closelist").replaceChildren(...(items.length ? items : [el("li", "", "No closures.")]));
+  };
+  $("closetitle").textContent = row.c.name + ": closures and seasons";
+  $("closeform").onsubmit = (ev) => {
+    ev.preventDefault();
+    const yearly = $("cyearly").checked;
+    let from = $("cfrom").value, to = $("cto").value;
+    if (!from || !to || (!yearly && from > to)) { $("cerr").textContent = "Needs a start date and a later end date."; return; }
+    if (yearly) { from = from.slice(5); to = to.slice(5); }
+    $("cerr").textContent = "";
+    save([...closuresOf(row), { from, to, why: $("cwhy").value.trim() || "Closed" }]);
+    $("closeform").reset();
+  };
+  draw();
+  dlg.showModal();
 }
 
 // ---- Renaming -----------------------------------------------------------
@@ -1414,6 +1637,7 @@ async function load() {
   for (const row of ROWS) row.loading = true;
   render();
   await loadRows(ROWS);
+  rebuildVotes();
   const failed = ROWS.filter((r) => r.err).length;
   const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("status").textContent = `Updated ${t}` + (failed ? ` · ${failed} failed` : "");
@@ -1828,6 +2052,7 @@ function showPop(cell, rebuild) {
       kids.unshift(close);
     }
     if (info.rating) kids.push(el("div", "pr " + (info.band || ""), info.rating));
+    if (info.shut) kids.push(el("div", "pd", info.shut + "."));
     if (info.dry) kids.push(el("div", "pd", info.dry));
     const charts = dayCharts(info);
     kids.push(...charts);
@@ -2097,14 +2322,15 @@ window.addEventListener("scroll", () => {
   const bySun = (lo, hi) => (lo === hi ? w(lo) : `${lo === 0 ? "0" : w(lo)} shaded to ${w(hi)} full sun`);
   const inputs = [
     ["Baseline", "The same for every day.", w(PRIOR[0])],
-    ["Rain", "Precipitation in the crag's best 5 daylight hours (see below), on a square-root scale so light rain still counts: 0.02 in is 0.28, 0.07 in is 0.53, and 0.25 in or more is 1.", w(PRIOR[1])],
-    ["Rain the day before", "The previous day's rain chance, 0 to 1.", w(PRIOR[2])],
-    ["Cold", "Each 10°F the high is below 50°F.", w(PRIOR[3])],
-    ["Heat", "Each 10°F the high is above 78°F.", w(PRIOR[4])],
-    ["Wind", "Each 10 mph of the day's strongest forecast wind.", w(PRIOR[5])],
-    ["Sun", "The clear-sky share of the daylight hours, 0 to 1.", bySun(0.3, 0.6)],
+    ["Rain", "Rain in the 5 hours, on a square-root scale so light rain still counts: 0.02 in is 0.28, and 0.25 in or more is 1.", w(PRIOR[1])],
+    ["Wet rock", "Rain over the previous 5 days, fading as the rock dries, on the same kind of scale: 1 in still in the rock is 1.", w(PRIOR[2])],
+    ["Cold", `Each 10°F the average is below ${COLD_BELOW}°F.`, w(PRIOR[3])],
+    ["Heat", `Each 10°F the average is above ${HOT_ABOVE}°F.`, w(PRIOR[4])],
+    ["Wind", "Each 10 mph of average wind.", w(PRIOR[5])],
+    ["Sun", "The clear-sky share of the 5 hours, 0 to 1.", bySun(0.3, 0.6)],
     ["Sunny while cold", "Cold multiplied by sun.", bySun(0, -PRIOR[3])],
     ["Sunny while hot", "Heat multiplied by sun.", bySun(0, -0.8)],
+    ["Humidity", "How far above 65%, where 100% is 1.", w(PRIOR[9])],
   ];
   $("mtbody").replaceChildren(...inputs.map((cells) => {
     const tr = el("tr");
@@ -2112,8 +2338,9 @@ window.addEventListener("scroll", () => {
     return tr;
   }));
   const list = (items) => items.join(", ") || "none";
-  $("drylist").textContent = list(CRAGS.filter((c) => c.fastDry).map((c) => c.name));
-  $("sungain").textContent = SUN_GAIN;
+  $("drylist").textContent = list(CRAGS.filter((c) => c.dryDays < 1).map((c) => c.name));
+  $("seeplist").textContent = list(CRAGS.filter((c) => c.seep).map((c) => c.name));
+  $("greasylist").textContent = list(CRAGS.filter((c) => c.greasy).map((c) => c.name));
   $("stiffratio").textContent = (SHARED_STIFFNESS / CRAG_STIFFNESS).toLocaleString();
 }
 
