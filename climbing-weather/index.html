@@ -445,7 +445,7 @@
     <div class="scale" aria-label="Rating colours">
       <span class="r1">under 20% good</span><span class="r2">20–39%</span><span class="r3">40–59%</span><span class="r4">60–79%</span><span class="r5">80%+</span>
     </div>
-    <span>Each card shows the high and overnight low in °F, daytime rain chance and wind in mph. The bold amount is the precipitation expected in the driest 5-hour stretch between sunrise and sunset; hover a card for when that is and the full forecast. The rating uses that amount, and the two chips under each crag's name set how far sunshine offsets cold and how much an overhang keeps rain off.</span>
+    <span>Each card shows the high and overnight low in °F, daytime rain chance and wind in mph. The bold amount is the precipitation expected in that crag's best 5-hour stretch between sunrise and sunset; hover a card for when that is and the full forecast. The rating uses that amount. The two chips under each crag's name set how far sunshine offsets cold and how much an overhang keeps rain off, and they also steer which 5 hours are picked.</span>
   </div>
 
   <p class="other">
@@ -468,7 +468,7 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
   </p>
   <p class="other">
     Forecast data: National Weather Service (api.weather.gov), same source as the linked pages. Crags outside the US use Open-Meteo for everything.
-    Yesterday's weather and the driest-5-hours amounts come from Open-Meteo, which can differ from the NWS forecast.
+    Yesterday's weather and the best-5-hours choice come from Open-Meteo, which can differ from the NWS forecast.
   </p>
 
   <details id="about" class="section about">
@@ -492,6 +492,15 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
       <li>A crag you add yourself starts at part sun with no rain adjustments.</li>
     </ul>
 
+    <h3>The best 5 hours</h3>
+    <p>For each crag and day, every 5-hour stretch between sunrise and sunset is scored and the best one is used. Its precipitation is the bold amount on the card and the rain input above. The score trades off three things:</p>
+    <ul>
+      <li><b>Rain</b> in the stretch, on the same scale and weight as the rain input. An overhang shrinks it by 40% or 70%, so a sheltered crag will accept a wetter stretch if it is warmer or drier in the air.</li>
+      <li><b>Temperature</b>, using the same cold and heat weights as the table, applied to how warm the rock is likely to feel: the air temperature plus up to <span id="sungain"></span>°F for clear sky on a full-sun crag, half that for part sun and nothing for a shaded one.</li>
+      <li><b>Humidity</b> above 65%, which counts for less where sun reaches the rock.</li>
+    </ul>
+    <p>So a full-sun crag leans toward the clearest, warmest hours, a shaded one toward the warmest air, and an overhanging one cares least about showers. Your votes do not change how the stretch is chosen.</p>
+
     <h3>Learning from your votes</h3>
     <ul>
       <li>A vote records that day's inputs for that crag with a thumbs up or down, along with the raw weather behind them.</li>
@@ -503,7 +512,7 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
     <h3>What it does not know</h3>
     <ul>
       <li>Rain further back than one day, so seepage after a long wet spell is missed.</li>
-      <li>Humidity and dewpoint, which affect friction.</li>
+      <li>Humidity and dewpoint as inputs to the rating itself. Humidity only helps choose the best 5 hours.</li>
       <li>When in the day the sun reaches a wall.</li>
     </ul>
 
@@ -546,7 +555,7 @@ const CRAGS = [
 // ---- Rating model -------------------------------------------------------
 // Logistic model over these inputs. PRIOR is the starting guess; votes adjust
 // it with a small shared correction plus a larger per-crag correction.
-const FEATURES = ["base", "rain in the driest 5 daylight hours", "rain the day before", "cold (below 50°)", "heat (above 78°)", "wind", "sun",
+const FEATURES = ["base", "rain in the best 5 daylight hours", "rain the day before", "cold (below 50°)", "heat (above 78°)", "wind", "sun",
   "sunny while cold", "sunny while hot"];
 // The last three (sun and the two sun interactions) are placeholders here: buildPriors() sets them from each crag's exposure.
 const PRIOR    = [ 2.0,   -5.0,          -2.0,                  -2.0,               -0.8,               -0.3,   0.45,  1.0,  -0.4 ];
@@ -789,7 +798,7 @@ function sunniness(text) {
 }
 const pop = (p) => (p && p.probabilityOfPrecipitation && p.probabilityOfPrecipitation.value) || 0;
 
-// Rain input, 0 to 1: the precipitation in the day's driest 5 daylight hours, on a square-root scale so
+// Rain input, 0 to 1: the precipitation in the crag's best 5 daylight hours (see windowFor), on a square-root scale so
 // light amounts still count (0.02 in = 0.28, 0.07 in = 0.53, 0.25 in or more = 1).
 // If that amount is unavailable, the NWS rain chance stands in.
 const rainInput = (d, dry) => dry ? Math.min(1, Math.sqrt(dry.amount / 0.25)) : pop(d) / 100;
@@ -937,10 +946,9 @@ async function fetchPast(rows) {
   });
   let data = await getJson("https://api.open-meteo.com/v1/forecast?" + q, 2);
   if (!Array.isArray(data)) data = [data];
-  const byId = {}, dryById = {}, extraById = {}, omById = {};
+  const byId = {}, extraById = {}, omById = {};
   data.forEach((loc, n) => {
     omById[rows[n].id] = omForecast(loc);
-    dryById[rows[n].id] = driestWindows(loc);
     extraById[rows[n].id] = hourlyPrecip(loc);
     const d = loc.daily, out = {};
     d.time.forEach((date, i) => {
@@ -958,7 +966,7 @@ async function fetchPast(rows) {
     });
     byId[rows[n].id] = out;
   });
-  return { past: byId, dry: dryById, extra: extraById, om: omById };
+  return { past: byId, extra: extraById, om: omById };
 }
 
 // Open-Meteo as a complete forecast: day slots shaped like the NWS ones, and the hourly lines for the
@@ -1020,31 +1028,45 @@ function hourlyPrecip(loc) {
   return out;
 }
 
-// For each day, the 5-hour stretch between sunrise and sunset with the least precipitation.
-// Open-Meteo's hourly value at time T is the total for the hour ending at T.
+// ---- Choosing the day's best 5 daylight hours for a crag ----
+// Every 5-hour stretch between sunrise and sunset gets a cost, and the cheapest one is the window.
+// The cost trades off rain, temperature and humidity, and depends on the crag's two chips:
+//   rain      the stretch's precipitation on the same square-root scale the rating uses; an overhang
+//             shrinks this term (by 40% or 70%), so a sheltered crag will take a wet but warm stretch
+//   cold/heat from the "felt" temperature: the air temperature plus up to SUN_GAIN degrees for clear sky
+//             on a full-sun crag, and nothing added on a shaded one
+//   humidity  above 65%; it counts for less where sun reaches the rock, since sun dries it
+// The weights for rain, cold and heat are the rating's own starting weights, so the two agree.
+// All hourly values here are Open-Meteo's (precipitation is the total for the hour starting at that index).
 const WINDOW_HOURS = 5;
-function driestWindows(loc) {
-  const out = {}, hourly = {};
-  if (!loc.hourly || !loc.daily.sunrise) return out;
-  loc.hourly.time.forEach((t, i) => { hourly[t] = loc.hourly.precipitation[i]; });
-  const clock = (iso) => +iso.slice(11, 13) + +iso.slice(14, 16) / 60;
-  const pad = (h) => String(h).padStart(2, "0");
-  loc.daily.time.forEach((date, i) => {
-    if (!loc.daily.sunrise[i] || !loc.daily.sunset[i]) return;
-    const first = Math.ceil(clock(loc.daily.sunrise[i])), last = Math.floor(clock(loc.daily.sunset[i])) - WINDOW_HOURS;
-    let best = null;
-    for (let s = first; s <= last; s++) {
-      let sum = 0;
-      for (let h = s + 1; h <= s + WINDOW_HOURS; h++) {
-        const v = hourly[`${date}T${pad(h)}:00`];
-        if (v == null) { sum = null; break; }
-        sum += v;
-      }
-      if (sum != null && (!best || sum < best.amount - 1e-9)) best = { amount: sum, start: s, end: s + WINDOW_HOURS };
-    }
-    if (best) out[date] = best;
-  });
-  return out;
+const SUN_GAIN = 12;       // °F that full, clear sun adds to how warm a full-sun crag feels
+const HUMID_COST = 1.0;    // cost of a stretch at 100% humidity, relative to the weights below
+function windowFor(row, key) {
+  const ex = row.extra && row.extra[key];
+  if (!ex || ex.rise == null || ex.set == null) return null;
+  const e = exposureOf(row), sh = shelterOf(row), tag = `${key}|${e}|${sh}`;
+  row._win = row._win || {};
+  if (tag in row._win) return row._win[tag];
+  const om = row.omHourly && row.omHourly[key];
+  // Temperature, humidity and cloud are sampled on the hour: a 10am-3pm stretch averages 10, 11, 12, 1, 2 and 3.
+  const mean = (a, from) => {
+    const v = a ? a.slice(from, from + WINDOW_HOURS + 1).filter((x) => x != null) : [];
+    return v.length ? v.reduce((t, x) => t + x, 0) / v.length : null;
+  };
+  let best = null;
+  for (let from = Math.ceil(ex.rise); from + WINDOW_HOURS <= Math.floor(ex.set); from++) {
+    const wet = ex.hours.slice(from, from + WINDOW_HOURS);
+    if (wet.length < WINDOW_HOURS || wet.some((v) => v == null)) continue;
+    const amount = wet.reduce((t, v) => t + v, 0);
+    const cloud = mean(ex.cloud, from), temp = mean(om && om.temp, from), rh = mean(om && om.rh, from);
+    const clear = cloud == null ? 0.5 : 1 - cloud / 100;
+    const felt = temp == null ? null : temp + SUN_GAIN * e * clear;
+    const cost = -PRIOR[1] * (1 - sh) * Math.min(1, Math.sqrt(amount / 0.25))
+      + (felt == null ? 0 : -PRIOR[3] * Math.max(0, 50 - felt) / 10 - PRIOR[4] * Math.max(0, felt - 78) / 10)
+      + (rh == null ? 0 : HUMID_COST * Math.max(0, rh - 65) / 35 * (1 - 0.5 * e * clear));
+    if (!best || cost < best.cost - 1e-9) best = { amount, start: from, end: from + WINDOW_HOURS, temp, rh, clear, cost };
+  }
+  return (row._win[tag] = best);
 }
 const hourLabel = (h) => (h % 12 || 12) + (h % 24 < 12 ? "am" : "pm");
 const compass = (deg) => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(deg / 22.5) % 16];
@@ -1154,7 +1176,7 @@ function dayCell(row, key, slot, prev) {
     meta.append(w);
   }
   const short = el("div", "short");
-  const dry = slot.day && row.dry && row.dry[key];
+  const dry = slot.day && windowFor(row, key);
   if (dry) short.append(el("b", "", inches(dry.amount)), " ");
   short.append((slot.day ? "" : "Night: ") + main.shortForecast);
   cell.append(top, meta, short);
@@ -1163,7 +1185,8 @@ function dayCell(row, key, slot, prev) {
     row, key, recorded: !!slot.recorded,
     title: `${row.c.name}, ${day ? `${day.dow} ${day.date}` : key}`,
     rating: null,
-    dry: dry ? `Driest ${WINDOW_HOURS} daylight hours: ${inches(dry.amount)} of precipitation, ${hourLabel(dry.start)}–${hourLabel(dry.end)}` : null,
+    dry: dry ? `Best ${WINDOW_HOURS} daylight hours: ${hourLabel(dry.start)}–${hourLabel(dry.end)}, ${inches(dry.amount)} of precipitation` +
+      (dry.temp == null ? "" : `, about ${Math.round(dry.temp)}°`) + (dry.rh == null ? "" : `, ${Math.round(dry.rh)}% humidity`) : null,
     parts: [slot.day, slot.night].filter(Boolean).map((p) => ({ name: p.name, text: p.detailedForecast })),
   };
   // Day label inside the card, shown only in the phone layout where there is no column header.
@@ -1180,7 +1203,7 @@ function dayCell(row, key, slot, prev) {
       v: 1, recorded: !!slot.recorded, high: slot.day.temperature, low: slot.night ? slot.night.temperature : slot.day.low,
       rainChance: pop(slot.day), wind: slot.day.windSpeed, description: slot.day.shortForecast,
       rainChanceDayBefore: prev ? Math.max(pop(prev.day), pop(prev.night)) : null,
-      driest: dry ? { amount: dry.amount, start: dry.start, end: dry.end } : null,
+      window: dry ? { amount: dry.amount, start: dry.start, end: dry.end, temp: dry.temp, humidity: dry.rh, clear: dry.clear, cost: dry.cost } : null,
       sunrise: ex ? ex.rise : null, sunset: ex ? ex.set : null,
       precipByHour: ex ? ex.hours : null, snowByHour: ex ? ex.snow : null, cloudByHour: ex ? ex.cloud : null,
       hourlySource: hourlyOf(row, key).source,
@@ -1363,7 +1386,7 @@ async function loadRows(rows) {
         }
       }
       const meteo = await pastReq;
-      row.dry = meteo ? meteo.dry[row.id] : null;
+      row._win = {};   // new data: forget the windows chosen from the old
       row.extra = meteo ? meteo.extra[row.id] : null;
       row.omHourly = meteo && meteo.om[row.id] ? meteo.om[row.id].hourly : null;
       if (fc) {
@@ -1729,7 +1752,7 @@ function dayCharts(info) {
   const out = [];
   const { hr, source } = hourlyOf(info.row, info.key);
   const ex = info.row.extra && info.row.extra[info.key];
-  const dry = info.row.dry && info.row.dry[info.key];
+  const dry = windowFor(info.row, info.key);
   const has = (k) => hr && hr[k] && hr[k].some((v) => v != null);
   const span = (keys, step, floor) => {
     const all = keys.flatMap((k) => (hr[k] || []).filter((v) => v != null));
@@ -1776,7 +1799,7 @@ function dayCharts(info) {
         const bh = base - top, rr = Math.min(2, bh);   // square at the baseline, rounded at the top
         root.append(svg("path", { class: cls, d: `M${x} ${base}v${-(bh - rr)}q0 ${-rr} ${rr} ${-rr}h${bw - 2 * rr}q${rr} 0 ${rr} ${rr}v${bh - rr}z` }));
       });
-      return chartBlock(title, dry ? [["cw", `driest ${WINDOW_HOURS} daylight hours`]] : [], root);
+      return chartBlock(title, dry ? [["cw", `best ${WINDOW_HOURS} daylight hours`]] : [], root);
     };
     const tag = info.recorded ? " (recorded)" : "";
     plan.push((last) => barChart(`${anySnow ? "Rain" : "Precipitation"}, inches per hour${tag}`, rain, "bar", 0.1, (v) => v.toFixed(2), last));
@@ -2074,7 +2097,7 @@ window.addEventListener("scroll", () => {
   const bySun = (lo, hi) => (lo === hi ? w(lo) : `${lo === 0 ? "0" : w(lo)} shaded to ${w(hi)} full sun`);
   const inputs = [
     ["Baseline", "The same for every day.", w(PRIOR[0])],
-    ["Rain", "Precipitation in the day's driest 5 daylight hours, on a square-root scale so light rain still counts: 0.02 in is 0.28, 0.07 in is 0.53, and 0.25 in or more is 1.", w(PRIOR[1])],
+    ["Rain", "Precipitation in the crag's best 5 daylight hours (see below), on a square-root scale so light rain still counts: 0.02 in is 0.28, 0.07 in is 0.53, and 0.25 in or more is 1.", w(PRIOR[1])],
     ["Rain the day before", "The previous day's rain chance, 0 to 1.", w(PRIOR[2])],
     ["Cold", "Each 10°F the high is below 50°F.", w(PRIOR[3])],
     ["Heat", "Each 10°F the high is above 78°F.", w(PRIOR[4])],
@@ -2090,6 +2113,7 @@ window.addEventListener("scroll", () => {
   }));
   const list = (items) => items.join(", ") || "none";
   $("drylist").textContent = list(CRAGS.filter((c) => c.fastDry).map((c) => c.name));
+  $("sungain").textContent = SUN_GAIN;
   $("stiffratio").textContent = (SHARED_STIFFNESS / CRAG_STIFFNESS).toLocaleString();
 }
 
