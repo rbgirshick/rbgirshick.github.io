@@ -535,7 +535,7 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
 
     <h3>The starting guess for each crag</h3>
     <ul>
-      <li><b>Sun exposure</b> is the chip under each crag's name. It sets the three sun weights in the table: on a full-sun crag a fully sunny day cancels the cold penalty and doubles the heat penalty, and on a shaded crag sunshine does neither.</li>
+      <li><b>Sun exposure</b> is the chip under each crag's name. It sets the three sun weights in the table: on a full-sun crag a fully sunny day cancels the cold penalty and doubles the heat penalty, and on a shaded crag sunshine does neither. "Sun or shade" is for crags where you can choose your wall: sunshine helps when it is cold and does no harm when it is hot.</li>
       <li><b>Overhang</b> is the second chip. Overhanging walls stay climbable in rain, so their two rain penalties are reduced: by 40% for part overhang and 70% for overhanging.</li>
       <li><b>Drying time.</b> Past rain fades over about a day at most crags. It fades faster at <span id="drylist"></span>, and slower at <span id="seeplist"></span>, which seep; there an overhang also helps less against past rain.</li>
       <li><b>Slick rock</b> is hurt more by humidity: <span id="greasylist"></span>.</li>
@@ -600,7 +600,7 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
 // sunHours: [from, to] clock hours in which the sun can reach the wall.
 // at, elev: the wall's own position and elevation in metres, for forecasts (lat/lon stay the crag's id).
 // closed: when it can't be climbed: [{ from, to, why }], "MM-DD" for every year or "YYYY-MM-DD" for once.
-// sun (0, 0.5 or 1): first guess at sun exposure - shaded, part sun or full sun. It sets how much sunshine
+// sun (0, 0.5, 1 or 2): first guess at sun exposure - shaded, part sun, full sun, or sun or shade. It sets how much sunshine
 //   offsets cold and worsens heat in the starting guess. It can be changed on the page, per crag.
 // group: which table a built-in crag sits in: "home" (the default) or "regional".
 // intl: true for crags outside NWS coverage (it is also detected automatically). url: where the name links to.
@@ -614,17 +614,17 @@ const CRAGS = [
   // Always shaded; some routes stay dry in a shower, but the upper cliff "seeps endlessly after rain".
   { name: "Nevermind",       lat: 47.4357, lon: -121.6632, elev: 548, shelter: 0.7, sun: 0, dryDays: 2.5, seep: true, greasy: true },
   // South-facing, mostly just under vertical; many routes seep for a few days after heavy rain.
-  { name: "Index",           lat: 47.8218, lon: -121.5645, elev: 200, sun: 1, dryDays: 2, seep: true },
+  { name: "Index",           lat: 47.8218, lon: -121.5645, elev: 200, sun: 2, dryDays: 2, seep: true },
   { name: "Vantage",         lat: 47.0224, lon: -119.9728, dryDays: 0.5, sun: 1,
     closed: [{ from: "2026-05-16", to: "2027-04-30", why: "Access road closed by a rockslide; repair hoped for spring 2027. Check before going" }] },
-  { name: "Leavenworth",     lat: 47.5460, lon: -120.6989, sun: 1 },
+  { name: "Leavenworth",     lat: 47.5460, lon: -120.6989, sun: 2 },
   // Southeast-facing, quick-drying, but reached by unplowed forest roads.
   { name: "Keechelus Ridge", lat: 47.3622, lon: -121.3031, elev: 1412, dryDays: 0.5, sun: 1, sunHours: [0, 15],
     closed: [{ from: "11-15", to: "06-15", why: "Forest road usually snowed in (approximate dates)" }] },
   // Outside the US there is no NWS forecast, so these two use Open-Meteo throughout and link to Environment Canada.
   { name: "Squamish",        lat: 49.6795, lon: -123.1456, sun: 1, group: "regional", intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.680,-123.146" },
   { name: "Skaha",           lat: 49.4353, lon: -119.5625, sun: 1, dryDays: 0.5, group: "regional", intl: true, url: "https://weather.gc.ca/en/location/index.html?coords=49.435,-119.563" },
-  { name: "Smith Rock",      lat: 44.3678, lon: -121.1391, sun: 1, group: "regional" },
+  { name: "Smith Rock",      lat: 44.3678, lon: -121.1391, sun: 2, group: "regional" },
   { name: "Mount Erie",      lat: 48.4531, lon: -122.6257, dryDays: 0.5, sun: 1 },  // Olympic rain shadow, quick-drying
 ];
 // The same kind of facts for crags added on the page, by crag id.
@@ -842,8 +842,9 @@ let RENDERING = false;
 
 // Starting guess per crag: the shared PRIOR with its rain penalties scaled down for sheltered / fast-drying rock.
 const PRIORS = {};
+const EITHER = 2;   // a crag with both sunny and shady walls, so you pick whichever suits the day
 let EXPO = store("cw:exposure") || {};   // sun exposure changed on the page: cragId -> 0, 0.5 or 1
-const EXPO_LEVELS = [[0, "shaded", "☁"], [0.5, "part sun", "⛅"], [1, "full sun", "☀"]];
+const EXPO_LEVELS = [[0, "shaded", "☁"], [0.5, "part sun", "⛅"], [1, "full sun", "☀"], [EITHER, "sun or shade", "◐"]];
 const exposureOf = (row) => (EXPO[row.id] != null ? EXPO[row.id] : fact(row, "sun") != null ? fact(row, "sun") : 0.5);
 let SHELTER = store("cw:shelter") || {};   // overhang changed on the page: cragId -> 0, 0.4 or 0.7
 const SHELTER_LEVELS = [[0, "no overhang", ""], [0.4, "part overhang", "☂"], [0.7, "overhanging", "☂"]];
@@ -860,13 +861,14 @@ function cycleShelter(row) {
 }
 
 function priorOf(row) {
-  const e = exposureOf(row), sh = shelterOf(row), w = PRIOR.slice();
+  const ex = exposureOf(row), sh = shelterOf(row), w = PRIOR.slice();
+  const e = Math.min(1, ex), eHot = ex === EITHER ? 0 : ex;   // sun or shade: sun when it's cold, shade when it's hot
   w[1] *= 1 - sh;
   w[2] *= 1 - sh * (fact(row, "seep") ? 0.4 : 1);
   if (fact(row, "sandstone")) { w[1] = -6; w[2] = -6; }
   w[6] = 0.3 + 0.3 * e;   // sun in general matters a little everywhere, more where it reaches the rock
   w[7] = -PRIOR[3] * e;   // full sun on a full-sun crag cancels the cold penalty; on a shaded crag it does nothing
-  w[8] = -0.8 * e;        // and it doubles the heat penalty
+  w[8] = -0.8 * eHot;        // and it doubles the heat penalty
   if (fact(row, "greasy")) w[9] *= 1.7;
   return w;
 }
@@ -1571,7 +1573,7 @@ function render() {
     const lvl = EXPO_LEVELS.find(([v]) => v === exposureOf(row)) || EXPO_LEVELS[1];
     const expo = el("button", "expo", `${lvl[2]} ${lvl[1]}`);
     expo.type = "button";
-    expo.title = "Sun exposure. Click to change: shaded, part sun, full sun.";
+    expo.title = "Sun exposure. Click to change: shaded, part sun, full sun, sun or shade.";
     expo.setAttribute("aria-label", `Sun exposure for ${row.c.name}: ${lvl[1]}. Click to change.`);
     expo.addEventListener("click", () => cycleExposure(row));
     const sh = nearestLevel(SHELTER_LEVELS, shelterOf(row));
