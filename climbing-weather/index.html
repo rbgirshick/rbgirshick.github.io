@@ -348,71 +348,6 @@
   }
   #pop.pinned .ch svg { touch-action: pan-y; }
 
-  /* ---- Phone layout: each crag is a block with its days in a sideways-scrolling strip ---- */
-  @media (max-width: 720px) {
-    body { padding: 18px 10px 44px; }
-    h1 { font-size: 30px; }
-    header { margin-bottom: 16px; align-items: center; gap: 8px 14px; }
-    .toggles { gap: 6px; }
-    .toggles button { padding: 5px 11px; }
-    /* The page stays as wide as the screen. Each section's table sits in its own sideways-scrolling
-       strip; a script keeps the strips, and the pinned date bar above them, at the same position.
-       Inside a strip the crag's name bar is pinned to the left. */
-    #datebar {
-      display: block; position: sticky; top: 0; z-index: 5; overflow: hidden;
-      margin: 0 -10px 10px; padding: 0 10px; background: var(--bg); box-shadow: 0 1px 0 var(--line);
-    }
-    #dateinner { display: grid; grid-template-columns: repeat(var(--cols, 8), 136px); width: max-content; padding-left: 6px; will-change: transform; }
-    #dateinner > div { padding: 6px 3px 5px 11px; }
-    #dateinner .dow { display: block; font: 600 15px/1.15 var(--num); color: var(--muted); }
-    #dateinner .dt { display: block; font-size: 11.5px; color: var(--muted); }
-    #dateinner .weekend .dow { color: var(--ink); }
-    #dateinner .today .dow { color: var(--link); }
-    #dateinner .past .dow { font-style: italic; font-weight: 500; }
-    .wrap {
-      padding: 0; background: none; border: 0; border-radius: 0;
-      overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
-    }
-    .wrap::-webkit-scrollbar { display: none; }
-    table { display: block; min-width: 0; width: max-content; }
-    thead { display: none; }
-    tbody { display: block; }
-    tbody tr {
-      display: grid; grid-template-columns: repeat(var(--cols, 8), 136px); width: max-content;
-      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 5px 8px; margin-bottom: 10px;
-    }
-    tbody tr + tr > * { border-top: 0; }
-    tbody th.name {
-      grid-column: 1 / -1; justify-self: start; position: sticky; left: 6px; width: calc(100vw - 34px);
-      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 5px 7px;
-      background: none; white-space: normal;
-    }
-    tbody th.name a { max-width: 60vw; font-size: 20px; }
-    tbody th.name small { margin: 0; display: inline; }
-    button.expo { margin: 0; display: inline-block; font-size: 12.5px; padding: 3px 10px 3px 8px; }
-    button.rm { float: none; order: 9; margin-left: auto; font-size: 22px; padding: 0 6px; }
-    .grip { display: none; }
-    button.ren { font-size: 18px; padding: 2px 7px; margin-left: 4px; }
-    td { padding: 0 3px; }
-    td.msg { grid-column: 1 / -1; padding: 10px 6px; }
-    .cell { height: 124px; }
-    .bet { flex-basis: 100%; max-width: none; }
-    button.bb { padding: 7px 12px; }
-    .score .w { display: none; }
-    button.vote { font-size: 18px; line-height: 28px; padding: 0 5px; }
-    .votes { gap: 3px; }
-    .addurl { flex-basis: 100%; max-width: none; }
-    .addname { flex: 1 1 120px; }
-    .scale { flex-wrap: wrap; border-radius: 8px; }
-    .scale span { flex: 1 1 auto; text-align: center; }
-    /* The popup becomes a sheet rising from the bottom; values sit in a bar at the top. */
-    #pop {
-      left: 0 !important; top: auto !important; bottom: 0; width: 100%; max-width: none; max-height: 82vh !important;
-      border-radius: 16px 16px 0 0; border-width: 1px 0 0; padding: 14px 14px 28px;
-    }
-    #vals { left: 8px !important; right: 8px; top: 8px !important; }
-    .pclose { padding: 6px 16px; font-size: 14px; }
-  }
   button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   button.vote[aria-pressed="true"] { color: inherit; }
   /* Outside edit mode the editing controls are put away. The exposure chip is always usable. */
@@ -423,6 +358,108 @@
   body:not(.editing) th.name small { margin-left: 0; }
   body:not(.editing) button.expo { margin-left: 0; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  /* ---- Phone layout: one line per crag, every day a colored square, nothing scrolls sideways.
+     Tapping a square opens its details in a sheet at the bottom. ---- */
+  .ds, .dn, .mini { display: none; }
+  .phead { display: flex; align-items: center; gap: 6px; margin: -3px -4px 8px 0; }
+  .phead .pt { flex: 1; margin: 0 !important; }
+  .phead button { padding: 3px 12px; font-size: 12.5px; }
+  .phead .pnav { padding: 3px 10px; font-size: 15px; line-height: 1.25; }
+  .phead button:disabled { opacity: .3; cursor: default; }
+  .pset { display: none; }
+  @media (max-width: 720px) {
+    body { padding: 14px 10px 44px; }
+    h1 { font-size: 27px; }
+    header { margin-bottom: 14px; align-items: center; gap: 8px 10px; }
+    header > div { flex: 0 0 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    #status { margin: 0; font-size: 12px; text-align: right; }
+    header .spacer { display: none; }
+    header > a { order: 3; margin-left: auto; font-size: 12.5px; }
+    .toggles { gap: 5px; }
+    .toggles button { padding: 5px 10px; font-size: 13.5px; }
+
+    #bets { gap: 8px; margin-bottom: 12px; }
+    .bt { font-size: 18px; margin-bottom: -4px; }
+    .bt span { display: none; }
+    .bet { flex: 0 0 100%; max-width: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px; padding-left: 94px; position: relative; min-height: 34px; }
+    .bet .bd { position: absolute; left: 0; top: 0; width: 92px; font-size: 14.5px; margin: 0; }
+    .bet .bd span { display: block; margin: 0; font-size: 11.5px; }
+    button.bb { width: auto; padding: 5px 10px; gap: 5px; font-size: 13.5px; }
+    .bb b { min-width: 0; font-size: 15px; }
+    .bb .bh { display: none; }
+
+    details.section { margin-bottom: 14px; }
+    details.section > summary { padding-bottom: 6px; font-size: 18px; }
+    :root { --grid: 88px repeat(var(--cols, 8), minmax(0, 1fr)); }
+    body.editing { --grid: repeat(var(--cols, 8), minmax(0, 1fr)); }
+    #datebar {
+      display: block; position: sticky; top: 0; z-index: 5; margin: 0 -10px 8px; padding: 0 14px;
+      background: var(--bg); box-shadow: 0 1px 0 var(--line);
+    }
+    #dateinner { display: grid; grid-template-columns: var(--grid); gap: 3px; transform: none !important; }
+    #dateinner::before { content: ""; }
+    body.editing #dateinner::before { display: none; }
+    #dateinner > div { text-align: center; padding: 6px 0 4px; color: var(--muted); }
+    #dateinner .dow, #dateinner .dt { display: none; }
+    #dateinner .ds, #dateinner .dn { display: block; font: 600 12px/1.15 var(--num); }
+    #dateinner .dn { font-size: 15px; }
+    #dateinner .weekend { color: var(--ink); }
+    #dateinner .today { color: var(--link); }
+
+    .wrap { padding: 0 3px; border-radius: 12px; }
+    .wrap table, .wrap tbody { display: block; min-width: 0; width: 100%; }
+    .wrap thead { display: none; }
+    .wrap tbody tr { display: grid; grid-template-columns: var(--grid); gap: 3px; padding: 3px 0; align-items: center; }
+    .wrap tbody tr + tr { border-top: 1px solid var(--line); }
+    .wrap tbody tr + tr > * { border-top: 0; }
+    .wrap td { padding: 0; min-width: 0; }
+    .wrap td.msg { grid-column: 2 / -1; padding: 8px 4px; font-size: 12px; }
+    body.editing .wrap td.msg { grid-column: 1 / -1; }
+    .wrap tbody th.name { position: static; width: auto; min-width: 0; padding: 0 0 0 4px; white-space: normal; background: none; }
+    .wrap tbody th.name a { max-width: 100%; font-size: 15px; line-height: 1.12; white-space: normal; }
+    body:not(.editing) .wrap th.name small, body:not(.editing) .wrap th.name .expo { display: none; }
+    body.editing .wrap tbody th.name { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 4px 2px; }
+    body.editing .wrap th.name a { font-size: 18px; }
+    .wrap th.name small { margin: 0; display: inline; }
+    .wrap th.name .expo { margin: 0; display: inline-block; font-size: 12.5px; padding: 4px 10px; }
+    .grip { display: none; }
+    button.ren { font-size: 18px; padding: 3px 9px; margin-left: 4px; opacity: 1; }
+
+    .wrap .cell { height: 46px !important; padding: 5px 0 0 !important; border-radius: 7px; align-items: center; }
+    .wrap .cell :is(.why, .hrs, .meta, .dl, .full) { display: none !important; }
+    .wrap .cell .mini { display: block; }
+    .wrap .top { flex-direction: column; align-items: center; gap: 1px; }
+    .wrap .cell .score { font-size: 16px !important; line-height: 1.1 !important; }
+    .wrap .cell .icon { font-size: 15px !important; margin: 0; }
+    .wrap .cell.rated::before, .wrap .cell.rated::after { display: none; }
+    .wrap .cell .foot { right: -1px; bottom: -1px; pointer-events: none; }
+    .wrap .cell button.vote { display: none; }
+    .wrap .cell button.vote[aria-pressed="true"] { display: block; font-size: 10px; line-height: 1; padding: 0; border: 0; background: none; }
+
+    .addurl { flex-basis: 100%; max-width: none; }
+    .addname { flex: 1 1 120px; }
+    .addform input { font-size: 16px; }   /* smaller makes iPhones zoom in */
+    .scale { flex-wrap: wrap; border-radius: 8px; }
+    .scale span { flex: 1 1 auto; text-align: center; }
+
+    #pop {
+      left: 0 !important; top: auto !important; bottom: 0; width: 100%; max-width: none; max-height: 68vh !important;
+      border-radius: 16px 16px 0 0; border-width: 1px 0 0; padding: 0 14px 28px; overscroll-behavior: contain; font-size: 14px;
+      box-shadow: 0 -8px 30px rgba(10, 30, 35, .22);
+    }
+    #pop:not(.pinned) { display: none; }
+    .phead { position: sticky; top: 0; z-index: 2; background: var(--panel); margin: 0 -14px 8px; padding: 10px 10px 8px 14px; border-radius: 16px 16px 0 0; }
+    .phead .pt { font-size: 18px !important; }
+    .phead button { padding: 8px 14px; font-size: 14px; }
+    .phead .pnav { padding: 7px 13px; font-size: 18px; line-height: 1.1; }
+    #pop .pd, #pop p { font-size: 14px; }
+    .pset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 10px; }
+    .pset button { font-size: 13.5px; padding: 6px 12px; }
+    .pset .vote { filter: none; opacity: 1; font-size: 19px; line-height: 24px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 13px; }
+    .pset .vote[aria-pressed="true"] { border-color: var(--ink); }
+    .pset .expo { display: inline-block; margin: 0; }
+    #vals { left: 8px !important; right: 8px; top: 8px !important; }
+  }
 </style>
 </head>
 <body>
@@ -1441,8 +1478,10 @@ function dayCell(row, key, slot, prev) {
   const rate = x && ratingFor(row, key, x);
 
   // Top line: the rating, with the weather icon opposite.
-  const top = el("div", "top");
-  top.append(el("span", "score", !rate ? "Tonight" : shut ? "Closed" : ratingText(rate)), el("span", "icon", emoji(main.shortForecast)));
+  const top = el("div", "top"), score = el("span", "score");
+  score.append(el("span", "full", !rate ? "Tonight" : shut ? "Closed" : ratingText(rate)),
+    el("span", "mini", !rate || shut ? "–" : (rate.lo != null ? "~" : "") + pct(rate.mid)));   // the phone's square
+  top.append(score, el("span", "icon", emoji(main.shortForecast)));
   // Why; then when, and the rain in those hours; then the day's numbers.
   const why = el("div", "why", shut ? shut.why : dry ? reasonFor(row, dry, rate.p) : main.shortForecast);
   cell.append(top, why);
@@ -1607,7 +1646,8 @@ function render() {
   // Phone layout: the one pinned date bar, built from the same columns as the table headings.
   $("dateinner").replaceChildren(...shown.map((k) => {
     const d = el("div", (k.weekend ? "weekend" : "") + (k.offset < 0 ? " past" : "") + (k.offset === 0 ? " today" : ""));
-    d.append(el("span", "dow", k.dow), el("span", "dt", k.date));
+    d.append(el("span", "dow", k.dow), el("span", "dt", k.date),
+      el("span", "ds", new Date(k.key + "T12:00").toLocaleDateString(undefined, { weekday: "short" })), el("span", "dn", k.key.slice(8).replace(/^0/, "")));
     return d;
   }));
   for (const g of GROUPS) {
@@ -2269,20 +2309,74 @@ function dayCharts(info) {
 // (so the charts can be hovered) until the card is clicked again.
 let PIN = null;   // "<cragId>|<date>" of the pinned card
 
+const cellByPid = (pid) => [...document.querySelectorAll(".cell")].find((c) => c.dataset.pid === pid);
+const neighborCell = (info, step) => cellByPid(info.row.id + "|" + shiftDate(info.key, step)) || null;
+
+// On a phone the squares are too small for controls, so the sheet carries copies that press the real ones:
+// the crag's sun and overhang chips, and in edit mode the vote thumbs.
+function sheetSettings(cell, info) {
+  const box = el("div", "pset");
+  const copy = (real) => {
+    const b = el("button", real.className, real.textContent);
+    b.type = "button";
+    if (real.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", real.getAttribute("aria-pressed"));
+    b.setAttribute("aria-label", real.getAttribute("aria-label"));
+    b.addEventListener("click", () => real.click());
+    return b;
+  };
+  if (document.body.classList.contains("editing")) box.append(...[...cell.querySelectorAll("button.vote")].map(copy));
+  const tr = cell.closest("tr");
+  if (tr) box.append(...[...tr.querySelectorAll("button.expo")].map(copy));
+  return box;
+}
+
+const onPhone = () => window.matchMedia("(max-width: 720px)").matches;
+// Phone: swipe the sheet sideways (off the charts) to change day; tap the page behind it to close.
+{
+  let start = null;
+  $("pop").addEventListener("touchstart", (ev) => {
+    start = ev.touches.length === 1 && !ev.target.closest(".ch, button") ? [ev.touches[0].clientX, ev.touches[0].clientY] : null;
+  }, { passive: true });
+  $("pop").addEventListener("touchend", (ev) => {
+    const info = $("pop")._for && POPS.get($("pop")._for);
+    if (!start || !info) return;
+    const dx = ev.changedTouches[0].clientX - start[0], dy = ev.changedTouches[0].clientY - start[1];
+    start = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    const c = neighborCell(info, dx < 0 ? 1 : -1);
+    if (c) setPin(c);
+  }, { passive: true });
+  document.addEventListener("click", (ev) => {
+    if (!PIN || !onPhone() || !ev.target.isConnected) return;
+    if (!ev.target.closest("#pop, .cell, #bets, #vals, dialog, .toggles")) setPin(null);
+  });
+}
+
 function showPop(cell, rebuild) {
   const info = POPS.get(cell), pop = $("pop");
   if (!info) { pop.classList.remove("on"); return; }
   if (pop._for !== cell || rebuild) {
     pop._for = cell;
     wantHourly(cell);
-    const kids = [el("div", "pt", info.title)];
+    const kids = [];
     if (PIN) {
-      const close = el("button", "pclose", "Close");
+      const head = el("div", "phead");
+      const nav = (step, text, label) => {
+        const b = el("button", "pnav", text), to = neighborCell(info, step);
+        b.type = "button";
+        b.setAttribute("aria-label", label);
+        b.disabled = !to;
+        b.addEventListener("click", () => { const c = neighborCell(info, step); if (c) setPin(c); });
+        return b;
+      };
+      const close = el("button", "", "Close");
       close.type = "button";
       close.addEventListener("click", () => setPin(null));
-      kids.unshift(close);
-    }
+      head.append(el("div", "pt", info.title), nav(-1, "‹", "Previous day"), nav(1, "›", "Next day"), close);
+      kids.push(head);
+    } else kids.push(el("div", "pt", info.title));
     if (info.rating) kids.push(el("div", "pr " + (info.band || ""), info.rating));
+    if (PIN) kids.push(sheetSettings(cell, info));
     if (info.shut) kids.push(el("div", "pd", info.shut + "."));
     if (info.unsure) kids.push(el("div", "pd", info.unsure));
     if (info.dry) kids.push(el("div", "pd", info.dry));
@@ -2297,7 +2391,7 @@ function showPop(cell, rebuild) {
     kids.push(el("div", "chn", !PIN
       ? "Click the card to keep this open" + (charts.length ? " and read values off the charts." : ".")
       : touch
-        ? (charts.length ? "Touch a chart for that hour's values, or slide sideways across it for ranges and totals over a time window. " : "") + "Use Close, or tap the card again, to dismiss."
+        ? (charts.length ? "Touch a chart for that hour's values, or slide sideways across it for ranges and totals over a time window. " : "") + "Swipe this text sideways for other days."
         : "Pinned. " + (charts.length ? "Hover the charts for hourly values, or drag across them for ranges and totals over a time window (click a chart to clear it). " : "") + "Click the card again or press Esc to close."));
     pop.replaceChildren(...kids);
     pop.scrollTop = 0;
@@ -2331,6 +2425,10 @@ function setPin(cell) {
   PIN = id;
   cell.classList.add("pinned");
   showPop(cell, true);
+  if (onPhone()) {   // keep the tapped square in view above the sheet
+    const r = cell.getBoundingClientRect(), room = $("pop").getBoundingClientRect().top;
+    if (r.bottom > room - 8 || r.top < 60) window.scrollBy({ top: r.top - 70, behavior: "smooth" });
+  }
 }
 
 // The rows are rebuilt on every render, so find the pinned card again afterwards.
@@ -2634,6 +2732,7 @@ $("editmode").addEventListener("click", () => {
   document.body.classList.toggle("editing");
   if (EDIT) finishRename(true);
   showToggles();
+  if (PIN && $("pop")._for) showPop($("pop")._for, true);   // voting buttons come and go with edit mode
 });
 showToggles();
 
