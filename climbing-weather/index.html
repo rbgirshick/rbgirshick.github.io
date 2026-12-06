@@ -177,6 +177,8 @@
   #bets[hidden] { display: none; }
   .bet { flex: 1 1 200px; min-width: 0; max-width: 310px; display: flex; flex-direction: column; gap: 4px; }
   .bet .bd { font: 600 16px/1.2 var(--num); margin-bottom: 1px; }
+  .bt { flex: 0 0 100%; font: 600 20px/1.2 var(--num); margin: 0 0 -2px; }
+  .bt span, .bet .bd span { font: 400 13px var(--ui); color: var(--muted); margin-left: 8px; }
   .bet .bn { color: var(--muted); font-size: 13px; }
   button.bb { display: flex; align-items: baseline; gap: 8px; width: 100%; border: 0; border-radius: 8px; padding: 4px 10px; text-align: left; }
   .bb b { font: 700 16px/1.2 var(--num); font-variant-numeric: tabular-nums; min-width: 34px; }
@@ -1664,7 +1666,13 @@ function renderBets() {
     let top = home.filter((b) => b.p >= 0.5).slice(0, 3);
     if (far && far.p >= 0.5 && (!top.length || far.p > top[0].p)) top = [far, ...top.slice(0, 2)];
     const col = el("div", "bet");
-    col.append(el("div", "bd", k.dow === "Today" ? "Today" : `${k.dow} ${k.date.replace(/^\D+/, "")}`));
+    // Say why the day is here: it's one of the next two, or it's the weekend.
+    const date = new Date(k.key + "T12:00"), left = (7 - new Date().getDay()) % 7;   // days left to this week's Sunday
+    const soon = days.indexOf(k) < 2;
+    const label = k.offset === 0 ? "Today" : k.offset === 1 ? "Tomorrow" : soon ? k.dow : k.offset <= left ? "This weekend" : "Next weekend";
+    const head = el("div", "bd", label);
+    head.append(el("span", "", label === k.dow && k.offset ? k.date : `${date.toLocaleDateString(undefined, { weekday: "short" })}, ${k.date}`));
+    col.append(head);
     if (!top.length) {
       const b = [...home, far].filter(Boolean).sort((a, c) => c.p - a.p)[0];
       col.append(el("div", "bn", `Nothing good. Best is ${b.r.c.name}, ${ratingText(b.rt)}`));
@@ -1686,7 +1694,9 @@ function renderBets() {
     out.push(col);
   }
   box.hidden = out.length === 0;
-  box.replaceChildren(...out);
+  const title = el("h2", "bt", "Best bets");
+  title.append(el("span", "", "for the next two days and the weekend"));
+  box.replaceChildren(title, ...out);
 }
 
 // ---- Closures dialog (opened from a crag's ⊘ in edit mode) ----
