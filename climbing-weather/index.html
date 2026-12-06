@@ -212,10 +212,10 @@
   }
   button.vote:hover { opacity: 1; filter: none; border-color: currentColor; }
   button.vote[aria-pressed="true"] { opacity: 1; filter: none; border-color: currentColor; background: var(--panel); }
-  @container (max-width: 100px) { .hrs .wd { display: none; } }
+  @container (max-width: 100px) { .hrs { gap: 5px; font-size: 12.5px; } }
+  @container (max-width: 90px) { .hrs .gp { display: none; } }
   @container (max-width: 80px) {   /* nine columns in a narrow window */
     .cell .score, .cell.unsure .score { font-size: 16px; }
-    .hrs .wd { display: none; }
     .cell .icon { font-size: 16px; }
   }
   @container (max-width: 112px) {
@@ -1551,12 +1551,13 @@ function dayCell(row, key, slot, prev) {
   if (dry) {
     const hrs = el("div", "hrs");
     hrs.append(el("b", "", `${dry.start % 12 || 12}–${dry.end % 12 || 12}`), dry.amount < 0.005 ? "dry" : inches(dry.amount));
-    if (Math.max(0, ...(wind.match(/\d+/g) || []).map(Number)) >= 10) hrs.append(el("span", "wd", wind));   // only wind worth knowing about
+    if (dry.amount < 0.005 && dry.grip >= 0.6 && dry.sweat <= 0.4) hrs.append(el("span", "gp", gripWord(dry.grip, dry.sweat)));   // only when it is good
     cell.append(hrs);
   }
   const meta = el("div", "meta");
   meta.append(el("span", "", (slot.day ? slot.day.temperature + "°" : "low") + (low != null ? (slot.day ? "/" : " ") + low + "°" : "")), el("span", "", `💧${wet}`));
   cell.append(meta);
+  if (Math.max(0, ...(wind.match(/\d+/g) || []).map(Number)) >= 10) cell.append(el("div", "meta wd", "wind " + wind));   // only wind worth knowing about
   const day = KEYS.find((k) => k.key === key);
   const info = {
     row, key, recorded: !!slot.recorded,
