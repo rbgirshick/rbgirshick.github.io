@@ -155,11 +155,12 @@
   .why, .hrs, .meta { flex: none; }
   .hrs { overflow: hidden; }
   .why { font: 600 14px/1.25 var(--num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
-  .cell.low .why, .cell.low .hrs, .cell.low .meta { display: none; }
-  .cell.low .score { font-size: 18px; font-weight: 600; opacity: .75; }
-  .cell.low .icon { opacity: .75; }
+  /* Bad days open up when clicked, and all of them do in edit mode. */
+  body:not(.editing) .cell.low:not(.pinned) :is(.why, .hrs, .meta) { display: none; }
+  body:not(.editing) .cell.low:not(.pinned) .score { font-size: 18px; font-weight: 600; opacity: .75; }
+  body:not(.editing) .cell.low:not(.pinned) .icon { opacity: .75; }
   .cell.low.r1 { background: color-mix(in srgb, var(--r1) 50%, var(--panel)); }
-  tr.allbad .cell { height: 92px; }
+  body:not(.editing) tr.allbad:not(:has(.pinned)) .cell { height: 92px; }
   .hr.r1 { fill: var(--r1); } .hr.r2 { fill: var(--r2); } .hr.r3 { fill: var(--r3); } .hr.r4 { fill: var(--r4); } .hr.r5 { fill: var(--r5); }
   .hrt { font: 600 8.5px var(--num); fill: var(--ink); }
   .hrw { fill: none; stroke: var(--link); stroke-width: 1.5; }
@@ -493,7 +494,7 @@
     <div class="scale" aria-label="Rating colours">
       <span class="r1">under 20% good</span><span class="r2">20–39%</span><span class="r3">40–59%</span><span class="r4">60–79%</span><span class="r5">80%+</span>
     </div>
-    <span>Each card shows how good the day looks, the main reason, the best 5 hours with the rain expected in them, then the high and low in °F and rain chance. Wind appears only from 10 mph. A pale card with a range means the forecast is unsettled. Days under 20% show only the rating. Hover any card for details.</span>
+    <span>Each card shows how good the day looks, the main reason, the best 5 hours with the rain expected in them, then the high and low in °F and rain chance. Wind appears only from 10 mph. A pale card with a range means the forecast is unsettled. Days under 20% show only the rating until you click them. Hover any card for details.</span>
   </div>
 
   <p class="other">
