@@ -143,7 +143,24 @@
   /* Rating meter along the bottom edge: the track is the card width, the fill is the rating. */
   .cell.rated::before, .cell.rated::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; background: currentColor; }
   .cell.rated::before { width: 100%; opacity: .13; }
-  .cell.rated::after { width: var(--p); opacity: .6; }
+  .cell.rated::after { left: var(--from, 0); width: var(--p); opacity: .6; }
+  /* An unsettled forecast: paler card, and the meter spans the range. */
+  .cell.unsure.r1, .bb.unsure.r1 { background: color-mix(in srgb, var(--r1) 45%, var(--panel)); }
+  .cell.unsure.r2, .bb.unsure.r2 { background: color-mix(in srgb, var(--r2) 45%, var(--panel)); }
+  .cell.unsure.r3, button.bb.unsure.r3 { background: color-mix(in srgb, var(--r3) 45%, var(--panel)); }
+  .cell.unsure.r4, button.bb.unsure.r4 { background: color-mix(in srgb, var(--r4) 45%, var(--panel)); }
+  .cell.unsure.r5, button.bb.unsure.r5 { background: color-mix(in srgb, var(--r5) 45%, var(--panel)); }
+  .why, .hrs, .meta { flex: none; }
+  .hrs { overflow: hidden; }
+  .why { font: 600 14px/1.25 var(--num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+  .cell.low .why, .cell.low .hrs, .cell.low .meta { display: none; }
+  .cell.low .score { font-size: 18px; font-weight: 600; opacity: .75; }
+  .cell.low .icon { opacity: .75; }
+  .cell.low.r1 { background: color-mix(in srgb, var(--r1) 50%, var(--panel)); }
+  tr.allbad .cell { height: 92px; }
+  .hr.r1 { fill: var(--r1); } .hr.r2 { fill: var(--r2); } .hr.r3 { fill: var(--r3); } .hr.r4 { fill: var(--r4); } .hr.r5 { fill: var(--r5); }
+  .hrt { font: 600 8.5px var(--num); fill: var(--ink); }
+  .hrw { fill: none; stroke: var(--link); stroke-width: 1.5; }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
   .temp { font: 600 22px/1.15 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .temp .lo { font-weight: 500; font-size: 15px; opacity: .7; }
@@ -179,8 +196,9 @@
     font-size: 11.5px; line-height: 1.25; opacity: .85; margin-top: 3px;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden;
   }
-  .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-  .score { font: 700 18px/1 var(--num); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .foot { position: absolute; right: 5px; bottom: 7px; display: flex; align-items: center; gap: 4px; }
+  .score { font: 700 26px/1.1 var(--num); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cell.unsure .score { font-size: 21px; line-height: 1.36; }
   .score .w { font: 500 11.5px var(--ui); opacity: .8; }
   .votes { display: flex; gap: 2px; }
   button.vote {
@@ -189,16 +207,17 @@
   }
   button.vote:hover { opacity: 1; filter: none; border-color: currentColor; }
   button.vote[aria-pressed="true"] { opacity: 1; filter: none; border-color: currentColor; background: var(--panel); }
-  @container (max-width: 110px) { .meta .u { display: none; } }
+  @container (max-width: 100px) { .hrs .wd { display: none; } }
   @container (max-width: 80px) {   /* nine columns in a narrow window */
-    .cell .temp { font-size: 17px; }
-    .cell .temp .lo { font-size: 12px; }
+    .cell .score, .cell.unsure .score { font-size: 16px; }
+    .hrs .wd { display: none; }
     .cell .icon { font-size: 16px; }
   }
   @container (max-width: 112px) {
     .score .w { display: none; }
-    .temp { font-size: 19px; }
-    .temp .lo { font-size: 13px; }
+    .score { font-size: 22px; }
+    .cell.unsure .score { font-size: 18px; }
+    .meta { font-size: 12.5px; gap: 0 5px; }
     .icon { font-size: 22px; }
     .cell { padding-left: 7px; padding-right: 6px; }
     button.vote { padding: 0 1px; font-size: 13px; }
@@ -472,7 +491,7 @@
     <div class="scale" aria-label="Rating colours">
       <span class="r1">under 20% good</span><span class="r2">20–39%</span><span class="r3">40–59%</span><span class="r4">60–79%</span><span class="r5">80%+</span>
     </div>
-    <span>Each card shows the high and overnight low in °F, daytime rain chance and wind in mph. Below them, in bold, are the best 5 hours to climb and the rain expected in them. The rating is for those hours. Hover a card for details.</span>
+    <span>Each card shows how good the day looks, the main reason, the best 5 hours with the rain expected in them, then the high and low in °F and rain chance. Wind appears only from 10 mph. A pale card with a range means the forecast is unsettled. Days under 20% show only the rating. Hover any card for details.</span>
   </div>
 
   <p class="other">
@@ -524,6 +543,9 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
     <h3>The best 5 hours</h3>
     <p>For each crag and day, every 5-hour stretch between sunrise and sunset is rated with that crag's starting weights, and the best one is used. Everything in the table describes that stretch. Your votes change the rating but not which stretch is picked.</p>
 
+    <h3>Ranges</h3>
+    <p>Alternate runs of the forecast (about 30 of them) are each rated the same way, using their rain and temperature. If most of them agree, the card shows one number. If they spread over 20 points or more, it shows the range that most of them fall in, on a paler card, and the middle of the range sets its color and its place in the best bets.</p>
+
     <h3>Closures</h3>
     <p>A closed day is hatched, has no rating and is left out of the best bets. To change a crag's closures, press Edit and then ⊘ beside its name.</p>
 
@@ -539,7 +561,6 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
     <ul>
       <li>Rain more than five days ago.</li>
       <li>What time it is: today's best hours may already be over.</li>
-      <li>How uncertain the forecast is; day eight looks as sure as tomorrow.</li>
     </ul>
 
     <h3>Where the numbers come from</h3>
@@ -907,7 +928,7 @@ function train() {
       }
     }
   }
-  MODEL = { g, d };
+  MODEL = { g, d, n: (MODEL.n || 0) + 1 };   // n: changes whenever the model does
 }
 
 function predict(id, x) {
@@ -1100,53 +1121,170 @@ const WINDOW_HOURS = 5, WET_DAYS = 5;
 const shiftDate = (key, days) => { const d = new Date(key + "T12:00"); d.setDate(d.getDate() + days); return ymd(d); };
 
 // Rain (inches) still "in the rock" at a given hour: the last WET_DAYS days, fading by the crag's drying time.
-function wetness(row, key, hour) {
+// `alt` swaps in another forecast's rain (see rangeFor).
+function wetness(row, key, hour, alt) {
   const tau = 24 * (fact(row, "dryDays") || 1);
   let sum = 0;
   for (let d = 0; d <= WET_DAYS; d++) {
     const ex = row.extra[shiftDate(key, -d)];
-    if (!ex) continue;
+    const hours = (alt && alt.rain[shiftDate(key, -d)]) || (ex && ex.hours);
+    if (!hours) continue;
     for (let h = 0; h < 24; h++) {
       const age = d * 24 + hour - h;
-      if (age > 0 && ex.hours[h]) sum += ex.hours[h] * Math.exp(-age / tau);
+      if (age > 0 && hours[h]) sum += hours[h] * Math.exp(-age / tau);
     }
   }
   return sum;
 }
 
-function windowFor(row, key) {
-  const ex = row.extra && row.extra[key];
-  if (!ex || ex.rise == null || ex.set == null) return null;
-  const om = (row.omHourly && row.omHourly[key]) || {};
+// The rating's inputs for `len` hours starting at `from`, or null if the data isn't there.
+function stretch(row, key, from, len, alt) {
+  const ex = row.extra && row.extra[key], om = row.omHourly && row.omHourly[key];
+  if (!ex || !om || !om.temp) return null;
+  const rain = ((alt && alt.rain[key]) || ex.hours).slice(from, from + len);
+  if (rain.length < len || rain.some((v) => v == null)) return null;
   const slot = row.slots && row.slots[key], high = slot && slot.day ? slot.day.temperature : null;
-  const e = exposureOf(row), sh = shelterOf(row), tag = `${key}|${e}|${sh}|${high}`;
-  row._win = row._win || {};
-  if (tag in row._win) return row._win[tag];
-  const temps = (om.temp || []).filter((v) => v != null);
-  if (!temps.length) return null;
-  const shift = high == null ? 0 : high - Math.max(...temps);
+  const shift = high == null ? 0 : high - Math.max(...om.temp.filter((v) => v != null));
   // Sampled on the hour: a 10am-3pm stretch averages 10, 11, 12, 1, 2 and 3.
-  const mean = (a, from, f = (v) => v) => {
-    const v = [];
-    for (let h = from; h <= from + WINDOW_HOURS; h++) if (a && a[h] != null) v.push(f(a[h], h));
-    return v.length ? v.reduce((t, x) => t + x, 0) / v.length : null;
+  const mean = (a, f = (v) => v) => {
+    let t = 0, n = 0;
+    for (let h = from; h <= from + len; h++) if (a && a[h] != null) { t += f(a[h], h); n++; }
+    return n ? t / n : null;
   };
   const [sunFrom, sunTo] = fact(row, "sunHours") || [0, 24];
+  const amount = rain.reduce((t, v) => t + v, 0), before = wetness(row, key, from, alt);
+  const air = mean(om.temp);
+  if (air == null) return null;
+  const temp = air + shift + ((alt && mean(alt.warmer[key])) || 0), rh = mean(om.rh), wind = mean(om.wind) || 0;
+  const sun = mean(ex.cloud, (c, h) => (h >= sunFrom && h <= sunTo ? 1 - c / 100 : 0)) || 0;
+  const cold = Math.max(0, COLD_BELOW - temp) / 10, hot = Math.max(0, temp - HOT_ABOVE) / 10;
+  const snow = ex.snow ? ex.snow.slice(from, from + len).reduce((t, v) => t + (v || 0), 0) : 0;
+  const x = [1, rainScale(amount * WINDOW_HOURS / len, 0.25), rainScale(before, 1), cold, hot, wind / 10, sun, cold * sun, hot * sun,
+    rh == null ? 0.4 : Math.max(0, rh - 65) / 35];
+  return { amount, before, start: from, end: from + len, temp, rh, wind, sun, snow, x };
+}
+
+function bestStretch(row, key, alt) {
+  const ex = row.extra && row.extra[key];
+  if (!ex || ex.rise == null || ex.set == null) return null;
   const weights = priorOf(row);
   let best = null;
   for (let from = Math.ceil(ex.rise); from + WINDOW_HOURS <= Math.floor(ex.set); from++) {
-    const wet = ex.hours.slice(from, from + WINDOW_HOURS);
-    if (wet.length < WINDOW_HOURS || wet.some((v) => v == null)) continue;
-    const amount = wet.reduce((t, v) => t + v, 0), before = wetness(row, key, from);
-    const temp = mean(om.temp, from) + shift, rh = mean(om.rh, from), wind = mean(om.wind, from) || 0;
-    const sun = mean(ex.cloud, from, (c, h) => (h >= sunFrom && h <= sunTo ? 1 - c / 100 : 0)) || 0;
-    const cold = Math.max(0, COLD_BELOW - temp) / 10, hot = Math.max(0, temp - HOT_ABOVE) / 10;
-    const x = [1, rainScale(amount, 0.25), rainScale(before, 1), cold, hot, wind / 10, sun, cold * sun, hot * sun,
-      rh == null ? 0.4 : Math.max(0, rh - 65) / 35];
-    const score = x.reduce((t, v, j) => t + v * weights[j], 0);
-    if (!best || score > best.score + 1e-9) best = { amount, before, start: from, end: from + WINDOW_HOURS, temp, rh, wind, sun, x, score };
+    const st = stretch(row, key, from, WINDOW_HOURS, alt);
+    if (!st) continue;
+    st.score = st.x.reduce((t, v, j) => t + v * weights[j], 0);
+    if (!best || st.score > best.score + 1e-9) best = st;
   }
-  return (row._win[tag] = best);
+  return best;
+}
+
+function windowFor(row, key) {
+  const slot = row.slots && row.slots[key];
+  const tag = `${key}|${exposureOf(row)}|${shelterOf(row)}|${slot && slot.day ? slot.day.temperature : ""}`;
+  row._win = row._win || {};
+  if (!(tag in row._win)) row._win[tag] = bestStretch(row, key);
+  return row._win[tag];
+}
+
+// Rating for each daylight hour, with rain counted as if it fell at that rate for the whole window.
+function hourRatings(row, key) {
+  const ex = row.extra && row.extra[key], out = new Array(24).fill(null);
+  if (!ex || ex.rise == null || ex.set == null) return out;
+  for (let h = Math.ceil(ex.rise); h + 1 <= Math.floor(ex.set); h++) {
+    const st = stretch(row, key, h, 1);
+    if (st) out[h] = predict(row.id, st.x);
+  }
+  return out;
+}
+
+// ---- How sure the rating is ----
+// Open-Meteo also publishes an ensemble: the same forecast run about 30 times from slightly different
+// starting points. Each run is rated like the real forecast, using its rain and its departure from the
+// ensemble's average temperature. When the middle 80% of the runs (plus the real forecast) spread over
+// UNSURE or more, the card shows that range instead of one number.
+const UNSURE = 0.2;
+async function loadEnsemble(rows) {
+  if (!rows.length) return;
+  const q = new URLSearchParams({ latitude: rows.map((r) => spot(r.c)[0]).join(","), longitude: rows.map((r) => spot(r.c)[1]).join(","),
+    hourly: "precipitation,temperature_2m", models: "gfs025", forecast_days: String(DAYS), timezone: "auto", temperature_unit: "fahrenheit", precipitation_unit: "inch" });
+  const url = "https://ensemble-api.open-meteo.com/v1/ensemble?" + q;
+  try {
+    // Kept for 3 hours: the ensemble is only rerun every 6.
+    let data = null, box = null;
+    try {
+      box = await caches.open("ensemble");
+      const hit = await box.match(url);
+      if (hit && Date.now() - +hit.headers.get("x-saved") < 3 * 3600e3) data = await hit.json();
+    } catch (e) { /* no cache here */ }
+    if (!data) {
+      data = await getJson(url, 2);
+      if (box) {
+        for (const old of await box.keys()) if (old.url === url) await box.delete(old);
+        await box.put(url, new Response(JSON.stringify(data), { headers: { "x-saved": String(Date.now()) } }));
+      }
+    }
+    if (!Array.isArray(data)) data = [data];
+    data.forEach((loc, n) => {
+      const H = loc.hourly, row = rows[n];
+      const names = Object.keys(H).filter((k) => k.startsWith("precipitation")).map((k) => k.slice("precipitation".length));
+      const avg = H.time.map((_, i) => names.reduce((t, m) => t + (H["temperature_2m" + m][i] || 0), 0) / names.length);
+      // The ensemble is coarse, so scale its rain to this crag: match the week's total, within a factor of 2.
+      let ours = 0, theirs = 0;
+      H.time.forEach((t, i) => { theirs += names.reduce((x, m) => x + (H["precipitation" + m][i] || 0), 0) / names.length; });
+      for (const date of new Set(H.time.map((t) => t.slice(0, 10)))) if (row.extra && row.extra[date]) ours += row.extra[date].hours.reduce((t, v) => t + (v || 0), 0);
+      const k = theirs > 0.02 ? Math.max(0.5, Math.min(2, ours / theirs)) : 1;
+      row.ens = names.map((m) => {
+        const rain = {}, warmer = {};
+        H.time.forEach((t, i) => {
+          const date = t.slice(0, 10), h = +t.slice(11, 13), next = H["precipitation" + m][i + 1];   // rain is stamped at the end of its hour
+          (rain[date] = rain[date] || new Array(24).fill(0))[h] = (next || 0) * k;
+          (warmer[date] = warmer[date] || new Array(24).fill(0))[h] = H["temperature_2m" + m][i] == null ? 0 : H["temperature_2m" + m][i] - avg[i];
+        });
+        return { rain, warmer };
+      });
+      row._rng = {};
+    });
+    render();
+  } catch (e) { /* ranges are optional */ }
+}
+
+// { p, lo, hi, mid } for a crag's day; lo and hi are null when the forecast is settled.
+// `mid` is the number to colour and rank by.
+function ratingFor(row, key, x) {
+  const p = predict(row.id, x);
+  const none = { p, lo: null, hi: null, mid: p };
+  const day = KEYS.find((k) => k.key === key);
+  if (!row.ens || !day || day.offset < 0 || !row.ens[0].rain[key]) return none;
+  const tag = `${key}|${exposureOf(row)}|${shelterOf(row)}|${MODEL.n}|${p.toFixed(3)}`;
+  row._rng = row._rng || {};
+  if (tag in row._rng) return row._rng[tag];
+  const all = row.ens.map((m) => bestStretch(row, key, m)).filter(Boolean).map((st) => predict(row.id, st.x)).sort((a, b) => a - b);
+  let out = none;
+  if (all.length >= 10) {
+    const lo = Math.min(p, all[Math.floor(all.length * 0.1)]), hi = Math.max(p, all[Math.ceil(all.length * 0.9) - 1]);
+    if (hi - lo >= UNSURE) out = { p, lo, hi, mid: (lo + hi) / 2 };
+  }
+  return (row._rng[tag] = out);
+}
+const pct = (v) => Math.round(v * 100);
+const ratingText = (r) => (r.lo == null ? pct(r.p) + "%" : `${pct(r.lo)}–${pct(r.hi)}%`);
+const bandOf = (v) => "r" + Math.min(5, 1 + Math.floor(v * 5));   // five 20-point bands
+
+// The one or two things most holding a rating down, in plain words.
+function reasonFor(row, w, p) {
+  const d = MODEL.d[row.id], w0 = priorFor(row.id);
+  const pull = (...js) => js.reduce((t, j) => t + (w0[j] + MODEL.g[j] + (d ? d[j] : 0)) * w.x[j], 0);
+  const bad = [
+    [pull(1), w.snow > 0.05 ? "snow" : w.amount < 0.05 ? "drizzle" : "rain"],
+    [pull(2), fact(row, "seep") && w.before > 0.3 ? "seeping" : "wet rock"],
+    [pull(3, 7), w.temp < 36 ? "very cold" : "cold"],
+    [pull(4, 8), "hot"],
+    [pull(5), "windy"],
+    [pull(9), "humid"],
+  ].sort((a, b) => a[0] - b[0]);
+  // A good day leads with the sky, and mentions a drawback only if it is a big one.
+  if (p >= 0.65) return (w.sun > 0.6 ? "sunny" : w.sun > 0.3 ? "some sun" : "cloudy") + (bad[0][0] < -0.8 ? ", " + bad[0][1] : "");
+  return bad.filter(([v]) => v < -0.45).slice(0, 2).map(([, word]) => word).join(", ") || (p < 0.5 ? "past votes" : "so-so");
 }
 
 // ---- Rebuilding votes cast before the model used window inputs ----
@@ -1287,30 +1425,28 @@ function dayCell(row, key, slot, prev) {
   if (!slot) return td;
   const main = slot.day || slot.night;
 
-  const top = el("div", "top");
-  const temp = el("span", "temp");
-  if (slot.day) temp.append(slot.day.temperature + "°");
   const low = slot.night ? slot.night.temperature : main.low;
-  if (low != null) temp.append(el("span", "lo", (slot.day ? " / " : "low ") + low + "°"));
-  top.append(temp, el("span", "icon", emoji(main.shortForecast)));
-
   const wind = (main.windSpeed || "").replace(" to ", "–");
   const wet = main.precipIn != null ? main.precipIn.toFixed(2) + " in" : pop(main) + "%";
-  const meta = el("div", "meta");
-  meta.append(el("span", "", `💧 ${wet}`));
-  if (wind) {
-    const w = el("span", "", wind.replace(/\s*mph$/, ""));
-    w.append(el("span", "u", " mph"));   // unit is dropped on narrow cards so rain and wind stay on one line
-    meta.append(w);
-  }
   const dry = slot.day && windowFor(row, key), shut = closedOn(row, key);
-  cell.append(top, meta);
+  const x = slot.day && (dry ? dry.x : dayInputs(slot, prev));
+  const rate = x && ratingFor(row, key, x);
+
+  // Top line: the rating, with the weather icon opposite.
+  const top = el("div", "top");
+  top.append(el("span", "score", !rate ? "Tonight" : shut ? "Closed" : ratingText(rate)), el("span", "icon", emoji(main.shortForecast)));
+  // Why; then when, and the rain in those hours; then the day's numbers.
+  const why = el("div", "why", shut ? shut.why : dry ? reasonFor(row, dry, rate.p) : main.shortForecast);
+  cell.append(top, why);
   if (dry) {
     const hrs = el("div", "hrs");
     hrs.append(el("b", "", `${dry.start % 12 || 12}–${dry.end % 12 || 12}`), dry.amount < 0.005 ? "dry" : inches(dry.amount));
+    if (Math.max(0, ...(wind.match(/\d+/g) || []).map(Number)) >= 10) hrs.append(el("span", "wd", wind));   // only wind worth knowing about
     cell.append(hrs);
   }
-  cell.append(el("div", "short", shut ? shut.why : (slot.day ? "" : "Night: ") + main.shortForecast));
+  const meta = el("div", "meta");
+  meta.append(el("span", "", (slot.day ? slot.day.temperature + "°" : "low") + (low != null ? (slot.day ? "/" : " ") + low + "°" : "")), el("span", "", `💧${wet}`));
+  cell.append(meta);
   const day = KEYS.find((k) => k.key === key);
   const info = {
     row, key, recorded: !!slot.recorded,
@@ -1329,7 +1465,6 @@ function dayCell(row, key, slot, prev) {
 
   if (slot.day) {
     const ex = row.extra && row.extra[key];
-    const x = dry ? dry.x : dayInputs(slot, prev);
     const r1 = (a) => (a ? a.map((v) => (v == null ? null : Math.round(v * 10) / 10)) : null);
     const hourly = hourlyOf(row, key).hr;
     const rawNow = () => ({
@@ -1343,15 +1478,15 @@ function dayCell(row, key, slot, prev) {
       nwsByHour: hourly ? Object.fromEntries(Object.entries(hourly).map(([k, a]) => [k, r1(a)])) : null,
       exposure: exposureOf(row), shelter: shelterOf(row), dryDays: fact(row, "dryDays") || 1,
     });
-    const p = predict(row.id, x);
     const mine = VOTES[row.id + "|" + key];
+    const band = bandOf(rate.mid), unsure = rate.lo != null;
     if (shut) cell.classList.add("shut");
-    else cell.classList.add("rated", "r" + Math.min(5, 1 + Math.floor(p * 5)));   // five 20-point bands
-    cell.style.setProperty("--p", Math.round(p * 100) + "%");
+    else cell.classList.add("rated", band);
+    if (unsure && !shut) cell.classList.add("unsure");
+    if (shut || band === "r1") cell.classList.add("low");   // not worth reading: just the icon and number
+    cell.style.setProperty("--from", pct(unsure ? rate.lo : 0) + "%");
+    cell.style.setProperty("--p", pct(unsure ? rate.hi - rate.lo : rate.p) + "%");
     const foot = el("div", "foot");
-    const score = el("span", "score", shut ? "Closed" : Math.round(p * 100) + "%");
-    if (!shut) score.append(el("span", "w", " good"));
-    foot.append(score);
     const btns = el("span", "votes");
     for (const up of [true, false]) {
       const b = el("button", "vote", up ? "👍" : "👎");
@@ -1365,9 +1500,10 @@ function dayCell(row, key, slot, prev) {
     }
     foot.append(btns);
     cell.append(foot);
-    info.rating = `${slot.recorded ? "Rated" : "Predicted"} ${Math.round(p * 100)}% good` + (mine ? `, you voted ${mine.up ? "👍" : "👎"}` : "");
-    info.band = "r" + Math.min(5, 1 + Math.floor(p * 5));
-    if (shut) { info.rating = "Closed"; info.band = ""; }
+    info.rating = `${slot.recorded ? "Rated" : "Predicted"} ${ratingText(rate)} good` + (mine ? `, you voted ${mine.up ? "👍" : "👎"}` : "");
+    info.unsure = unsure ? `The forecast is unsettled. The main forecast gives ${pct(rate.p)}%; most alternate runs fall between ${pct(rate.lo)}% and ${pct(rate.hi)}%.` : null;
+    info.band = band;
+    if (shut) { info.rating = "Closed"; info.band = ""; info.unsure = null; }
   }
   return td;
 }
@@ -1450,6 +1586,8 @@ function render() {
         if (k.offset < 0) td.classList.add("past");
         tr.append(td);
       });
+      const cells = [...tr.querySelectorAll(".cell")];
+      if (cells.length && cells.every((c) => c.classList.contains("low"))) tr.classList.add("allbad");
     } else {
       const msg = el("td", "msg", row.loading ? "Loading…" : "Forecast unavailable (" + row.err + "). The link still works; try Refresh.");
       msg.colSpan = shown.length;
@@ -1511,23 +1649,24 @@ function renderBets() {
       const slot = r.slots && r.slots[k.key];
       if (!slot || !slot.day || closedOn(r, k.key)) return null;
       const w = windowFor(r, k.key);
-      return { r, w, p: predict(r.id, w ? w.x : dayInputs(slot, r.slots[KEYS[i - 1].key])) };
+      const rt = ratingFor(r, k.key, w ? w.x : dayInputs(slot, r.slots[KEYS[i - 1].key]));
+      return { r, w, rt, p: rt.mid };
     };
     const ranked = (g) => ROWS.filter((r) => r.group === g).map(rate).filter(Boolean).sort((a, b) => b.p - a.p);
     const home = ranked("home"), far = ranked("regional")[0];
     if (!home.length && !far) continue;
     let top = home.filter((b) => b.p >= 0.5).slice(0, 3);
-    if (far && far.p >= 0.5 && (!top.length || far.p > top[0].p)) top = [...top.slice(0, 2), far];
+    if (far && far.p >= 0.5 && (!top.length || far.p > top[0].p)) top = [far, ...top.slice(0, 2)];
     const col = el("div", "bet");
     col.append(el("div", "bd", k.dow === "Today" ? "Today" : `${k.dow} ${k.date.replace(/^\D+/, "")}`));
     if (!top.length) {
       const b = [...home, far].filter(Boolean).sort((a, c) => c.p - a.p)[0];
-      col.append(el("div", "bn", `Nothing good. Best is ${b.r.c.name}, ${Math.round(b.p * 100)}%`));
+      col.append(el("div", "bn", `Nothing good. Best is ${b.r.c.name}, ${ratingText(b.rt)}`));
     }
     for (const b of top) {
-      const btn = el("button", "bb r" + Math.min(5, 1 + Math.floor(b.p * 5)));
+      const btn = el("button", "bb " + bandOf(b.p) + (b.rt.lo != null ? " unsure" : ""));
       btn.type = "button";
-      btn.append(el("b", "", Math.round(b.p * 100) + "%"), el("span", "bname", b.r.c.name + (b.r.group === "regional" ? " (far)" : "")),
+      btn.append(el("b", "", ratingText(b.rt)), el("span", "bname", b.r.c.name + (b.r.group === "regional" ? " (far)" : "")),
         el("span", "bh", b.w ? `${b.w.start % 12 || 12}–${b.w.end % 12 || 12}` : ""));
       btn.addEventListener("click", () => {
         $(b.r.group).open = true;
@@ -1629,6 +1768,7 @@ async function loadRows(rows) {
     render();
   }));
   store("cw:snaps", SNAPS);
+  loadEnsemble(rows.filter((r) => r.slots));
 }
 
 async function load() {
@@ -1989,6 +2129,23 @@ function dayCharts(info) {
   // Each chart is queued as a function of "am I the last one", because only the bottom chart
   // carries the hour labels, and which chart is at the bottom depends on what data arrived.
   const plan = [];
+  const byHour = hourRatings(info.row, info.key);
+  if (byHour.some((v) => v != null)) {
+    plan.push((last) => {
+      const H = 26, root = svg("svg", { viewBox: `0 0 ${CW} ${H + (last ? 13 : 2)}`, role: "img" });
+      root._top = 2;
+      root._bars = true;
+      byHour.forEach((v, h) => {
+        if (v == null) return;
+        const wide = xAt(1) - xAt(0);
+        root.append(svg("rect", { class: "hr " + bandOf(v), x: xAt(h) + 0.5, y: 4, width: wide - 1, height: 20, rx: 2 }));
+        root.append(svg("text", { class: "hrt", x: xAt(h) + wide / 2, y: 17, "text-anchor": "middle" }, String(pct(v))));
+      });
+      if (last) for (const h of [6, 12, 18]) root.append(svg("text", { class: "ax", x: xAt(h), y: H + 11, "text-anchor": "middle" }, hourLabel(h)));
+      if (dry) root.append(svg("rect", { class: "hrw", x: xAt(dry.start), y: 3, width: xAt(dry.end) - xAt(dry.start), height: 22, rx: 3 }));
+      return chartBlock("Rating by hour, % good", [], root);
+    });
+  }
   if (has("temp")) {
     const keys = has("dew") ? ["temp", "dew"] : ["temp"];
     const [lo, hi] = span(keys, 5);
@@ -2053,6 +2210,7 @@ function showPop(cell, rebuild) {
     }
     if (info.rating) kids.push(el("div", "pr " + (info.band || ""), info.rating));
     if (info.shut) kids.push(el("div", "pd", info.shut + "."));
+    if (info.unsure) kids.push(el("div", "pd", info.unsure));
     if (info.dry) kids.push(el("div", "pd", info.dry));
     const charts = dayCharts(info);
     kids.push(...charts);
@@ -2172,6 +2330,8 @@ function showHour(hx, clientY) {
   const add = (cls, name, text) => { if (text != null) rows.push([cls, name, text]); };
   const deg = (k) => (at(k) == null ? null : Math.round(at(k)) + "°");
   const pct = (k) => (at(k) == null ? null : Math.round(at(k)) + "%");
+  const hourly = hourRatings(info.row, info.key)[hb];
+  if (hourly != null && !info.shut) add("", `Rating, ${hourLabel(hb)}–${hourLabel(hb + 1)}`, Math.round(hourly * 100) + "% good");
   add("c1", "Temperature", deg("temp"));
   add("c2", "Dewpoint", deg("dew"));
   add("c1", "Wind", at("wind") == null ? null : Math.round(at("wind")) + " mph" + (at("dir") == null ? "" : " from " + compass(at("dir"))));
