@@ -6,6 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
 <title>Wherether</title>
+<link rel="preconnect" href="https://api.weather.gov" crossorigin>
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CclipPath id='r'%3E%3Crect width='64' height='64' rx='14'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url(%23r)'%3E%3Crect width='64' height='64' fill='%234a9be8'/%3E%3Ccircle cx='47' cy='17' r='9' fill='%23ffd23f'/%3E%3Cpath d='M-4 64 L24 16 L40 42 L47 33 L68 64 Z' fill='%23475560'/%3E%3Cpath d='M24 16 L15.5 30.5 L21 27 L25 32 L29 27 L33.5 31.5 Z' fill='%23ffffff'/%3E%3Cpath d='M40 42 L47 33 L68 64 L53 64 Z' fill='%2337434c'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   /* Palette: wet granite, spruce ink, alpine-lake teal. Type: Avenir Next, with its condensed cut for numbers. */
@@ -953,7 +955,7 @@ function vote(id, date, x, up, raw) {
 async function getJson(url, tries = 3) {
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(url, { headers: { Accept: "application/geo+json" } });
+      const r = await fetch(url, { headers: { Accept: "application/geo+json" }, signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined });   // a stuck request is retried, not waited on
       if (!r.ok) throw new Error("HTTP " + r.status);
       return await r.json();
     } catch (e) {
@@ -1203,7 +1205,7 @@ function hourRatings(row, key) {
 // ensemble's average temperature. When the middle 80% of the runs (plus the real forecast) spread over
 // UNSURE or more, the card shows that range instead of one number.
 const UNSURE = 0.2;
-async function loadEnsemble(rows) {
+async function loadEnsemble(rows, cachedOnly) {
   if (!rows.length) return;
   const q = new URLSearchParams({ latitude: rows.map((r) => spot(r.c)[0]).join(","), longitude: rows.map((r) => spot(r.c)[1]).join(","),
     hourly: "precipitation,temperature_2m", models: "gfs025", forecast_days: String(DAYS), timezone: "auto", temperature_unit: "fahrenheit", precipitation_unit: "inch" });
@@ -1216,6 +1218,7 @@ async function loadEnsemble(rows) {
       const hit = await box.match(url);
       if (hit && Date.now() - +hit.headers.get("x-saved") < 3 * 3600e3) data = await hit.json();
     } catch (e) { /* no cache here */ }
+    if (!data && cachedOnly) return;
     if (!data) {
       data = await getJson(url, 2);
       if (box) {
@@ -1244,7 +1247,7 @@ async function loadEnsemble(rows) {
       });
       row._rng = {};
     });
-    render();
+    renderSoon();
   } catch (e) { /* ranges are optional */ }
 }
 
@@ -1733,54 +1736,111 @@ function finishRename(save) {
   render();
 }
 
+// Drawing every card is the slow part on a phone, so results that arrive close together share one redraw.
+let drawTimer = null;
+function renderSoon() {
+  if (!drawTimer) drawTimer = setTimeout(() => { drawTimer = null; render(); }, 80);
+}
+
+// The last forecast is kept in this browser and shown at once on the next visit while a new one loads.
+// It is a cache, not saved state, so its key has no "cw:" and it is neither synced nor backed up.
+function saveForecast() {
+  const rows = {};
+  for (const r of ROWS) if (r.slots && r.extra && !r.err) rows[r.id] = { slots: r.slots, extra: r.extra, om: r.omHourly };
+  try { localStorage.setItem("cache:forecast", JSON.stringify({ t: Date.now(), rows })); } catch (e) { ls.del("cache:forecast"); }
+}
+function showSavedForecast() {
+  try {
+    const c = JSON.parse(localStorage.getItem("cache:forecast"));
+    if (!c || Date.now() - c.t > 24 * 3600e3) return null;
+    for (const r of ROWS) {
+      const got = c.rows[r.id];
+      if (got && !r.slots) { r.slots = got.slots; r.extra = got.extra; r.omHourly = got.om; }
+    }
+    return c.t;
+  } catch (e) { return null; }
+}
+
 async function loadRows(rows) {
   if (!rows.length) return;
-  const pastReq = fetchPast(rows).catch(() => null);
+  // Open-Meteo answers for every crag in one request and has all the ratings need, so cards appear as
+  // soon as it does. The National Weather Service's numbers replace its day-by-day ones as they arrive.
+  const pastReq = fetchPast(rows).then((meteo) => {
+    for (const row of rows) {
+      const om = meteo.om[row.id], past = meteo.past[row.id];
+      if (!om) continue;
+      row._win = {};   // new data: forget the windows chosen from the old
+      row._rng = {};
+      row.extra = meteo.extra[row.id];
+      row.omHourly = om.hourly;
+      if (!row.slots) {
+        row.slots = {};
+        for (const k of KEYS) { const v = (k.offset < 0 ? past : om.slots)[k.key]; if (v) row.slots[k.key] = v; }
+      }
+    }
+    renderSoon();
+    return meteo;
+  }).catch(() => null);
   await Promise.all(rows.map(async (row) => {
     try {
-      let fc = null;
+      let fc = null, nwsDown = null;
       if (!row.c.intl) {
         try { fc = await forecastFor(row.c); }
         catch (e) {
-          if (e.message !== "HTTP 404") throw e;   // 404: NWS does not cover this point
-          row.c.intl = true;                       // remember, so later loads skip the failed lookup
-          if (row.custom) saveCustom();
+          if (e.message !== "HTTP 404") nwsDown = e;   // NWS trouble: fall back on Open-Meteo
+          else {                                       // 404: NWS does not cover this point
+            row.c.intl = true;                         // remember, so later loads skip the failed lookup
+            if (row.custom) saveCustom();
+          }
         }
       }
-      const meteo = await pastReq;
-      row._win = {};   // new data: forget the windows chosen from the old
-      row.extra = meteo ? meteo.extra[row.id] : null;
-      row.omHourly = meteo && meteo.om[row.id] ? meteo.om[row.id].hourly : null;
+      const meteo = await pastReq, om = meteo && meteo.om[row.id];
       if (fc) {
         const off = /([+-])(\d\d):(\d\d)$/.exec(fc.properties.periods[0].startTime);
-        loadHourly(row, off ? (off[1] === "-" ? -1 : 1) * (+off[2] * 60 + +off[3]) : 0);
-        row.slots = buildSlots(row.id, byDay(fc.properties.periods), meteo && meteo.past[row.id], meteo && meteo.om[row.id] && meteo.om[row.id].slots);
+        row.utcOffset = off ? (off[1] === "-" ? -1 : 1) * (+off[2] * 60 + +off[3]) : 0;
+        row.hourly = null;   // fetched when a popup needs it (see wantHourly)
+        row.slots = buildSlots(row.id, byDay(fc.properties.periods), meteo && meteo.past[row.id], om && om.slots);
       } else {
-        if (!meteo || !meteo.om[row.id]) throw new Error("no forecast source answered for this location");
-        row.slots = buildSlots(row.id, new Map(Object.entries(meteo.om[row.id].slots)), meteo.past[row.id]);
+        if (!om) throw nwsDown || new Error("no forecast source answered for this location");
+        if (!nwsDown) row.slots = buildSlots(row.id, new Map(Object.entries(om.slots)), meteo.past[row.id]);
       }
       row.err = null;
     } catch (e) {
-      row.slots = null;
-      row.err = e.message;
+      row.err = e.message;   // an earlier forecast, if there is one, stays on show
     }
     row.loading = false;
-    render();
+    renderSoon();
   }));
   store("cw:snaps", SNAPS);
+  saveForecast();
   loadEnsemble(rows.filter((r) => r.slots));
+}
+
+// The NWS hourly lines are only for the popup charts, so they are fetched when a popup has been open a moment.
+function wantHourly(cell) {
+  const row = POPS.get(cell).row;
+  if (row.utcOffset == null || row.hourly || row._hourlyBusy) return;
+  setTimeout(async () => {
+    const open = $("pop")._for && POPS.get($("pop")._for);
+    if (!open || open.row !== row || row._hourlyBusy) return;
+    row._hourlyBusy = true;
+    await loadHourly(row, row.utcOffset);
+    row._hourlyBusy = false;
+  }, 250);
 }
 
 async function load() {
   KEYS = dayKeys();
-  $("status").textContent = "Loading…";
   for (const row of ROWS) row.loading = true;
+  const clock = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const saved = showSavedForecast();
+  $("status").textContent = saved ? `Updating… (showing ${clock(saved)})` : "Loading…";
   render();
+  if (saved) loadEnsemble(ROWS.filter((r) => r.slots), true);
   await loadRows(ROWS);
   rebuildVotes();
   const failed = ROWS.filter((r) => r.err).length;
-  const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  $("status").textContent = `Updated ${t}` + (failed ? ` · ${failed} failed` : "");
+  $("status").textContent = `Updated ${clock(Date.now())}` + (failed ? `, ${failed} failed` : "");
 }
 
 // ---- Adding and removing crags (both tables work the same way) ------------
@@ -2201,6 +2261,7 @@ function showPop(cell, rebuild) {
   if (!info) { pop.classList.remove("on"); return; }
   if (pop._for !== cell || rebuild) {
     pop._for = cell;
+    wantHourly(cell);
     const kids = [el("div", "pt", info.title)];
     if (PIN) {
       const close = el("button", "pclose", "Close");
