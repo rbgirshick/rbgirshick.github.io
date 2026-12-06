@@ -361,6 +361,7 @@
   /* ---- Phone layout: one line per crag, every day a colored square, nothing scrolls sideways.
      Tapping a square opens its details in a sheet at the bottom. ---- */
   .ds, .dn, .mini { display: none; }
+  .pmore { font-size: 12.5px; padding: 3px 12px; margin-top: 8px; }
   .phead { display: flex; align-items: center; gap: 6px; margin: -3px -4px 8px 0; }
   .phead .pt { flex: 1; margin: 0 !important; }
   .phead button { padding: 3px 12px; font-size: 12.5px; }
@@ -584,6 +585,9 @@ To vote, press Edit, then 👍 or 👎 on a day once you know how it climbed; pr
 
     <h3>The best 5 hours</h3>
     <p>For each crag and day, every 5-hour stretch between sunrise and sunset is rated with that crag's starting weights, and the best one is used. Everything in the table describes that stretch. Your votes change the rating but not which stretch is picked.</p>
+
+    <h3>Grip</h3>
+    <p>Grip, in the popup, is how well dry rock should hold: 100% is crisp and 0% is slick. Three things lower it: humid air, sticky air (a dew point above 55°F), and sweating rock, when the dew point rises above the rock's own temperature and water condenses on it. The rock's temperature is an estimate that follows the air by 12 to 20 hours, so sweating shows up when warm, damp air follows a cold spell. Rain is not part of grip.</p>
 
     <h3>Ranges</h3>
     <p>Alternate runs of the forecast (about 30 of them) are each rated the same way, using their rain and temperature. If most of them agree, the card shows one number. If they spread over 20 points or more, it shows the range that most of them fall in, on a paler card, and the middle of the range sets its color and its place in the best bets.</p>
@@ -1181,6 +1185,40 @@ function wetness(row, key, hour, alt) {
   return sum;
 }
 
+// ---- Grip ----
+// How well the rock should hold, 0 to 1 for each hour, from three things:
+//   humid air    above 45%, worse on slick rock
+//   sticky air   a dew point above 55°F, when skin stays sweaty
+//   sweating     the dew point is above the rock's own temperature, so water condenses on it
+// The rock's temperature is guessed by letting it lag behind the air: about 12 hours at a sunny crag and
+// 20 at a shaded one, with up to 10°F extra while clear sun is on it.
+// Rain is left out; the rating and the rain chart cover that. All values are Open-Meteo's.
+function gripOf(row, key) {
+  const e = Math.min(1, exposureOf(row));
+  row._grip = row._grip || {};
+  if (!row._grip[e]) {
+    const out = row._grip[e] = {}, lag = 20 - 8 * e, [sunFrom, sunTo] = fact(row, "sunHours") || [0, 24];
+    let rock = null;
+    for (const date of Object.keys(row.omHourly || {}).sort()) {
+      const om = row.omHourly[date], ex = row.extra && row.extra[date], day = out[date] = { grip: new Array(24).fill(null), sweat: new Array(24).fill(0) };
+      for (let h = 0; h < 24; h++) {
+        const t = om.temp && om.temp[h], dew = om.dew && om.dew[h], rh = om.rh && om.rh[h];
+        if (t == null) continue;
+        rock = rock == null ? t : rock + (t - rock) / lag;
+        if (dew == null || rh == null) continue;
+        const sunny = ex && ex.rise != null && h > ex.rise && h < ex.set && h >= sunFrom && h <= sunTo && ex.cloud[h] != null ? 1 - ex.cloud[h] / 100 : 0;
+        const sweat = Math.max(0, Math.min(1, (dew - (rock + 10 * e * sunny) - 1) / 3));
+        const humid = 0.75 * Math.pow(Math.max(0, rh - 45) / 55, 1.2) * (fact(row, "greasy") ? 1.15 : 1);
+        const sticky = Math.max(0, Math.min(0.5, (dew - 55) / 30));
+        day.sweat[h] = sweat;
+        day.grip[h] = Math.max(0.02, Math.min(1, (1 - humid - sticky) * (1 - 0.9 * sweat)));
+      }
+    }
+  }
+  return row._grip[e][key] || null;
+}
+const gripWord = (g, sweat) => (sweat > 0.4 ? "sweating rock" : g >= 0.8 ? "great grip" : g >= 0.6 ? "good grip" : g >= 0.4 ? "fair grip" : "poor grip");
+
 // The rating's inputs for `len` hours starting at `from`, or null if the data isn't there.
 function stretch(row, key, from, len, alt) {
   const ex = row.extra && row.extra[key], om = row.omHourly && row.omHourly[key];
@@ -1202,10 +1240,12 @@ function stretch(row, key, from, len, alt) {
   const temp = air + shift + ((alt && mean(alt.warmer[key])) || 0), rh = mean(om.rh), wind = mean(om.wind) || 0;
   const sun = mean(ex.cloud, (c, h) => (h >= sunFrom && h <= sunTo ? 1 - c / 100 : 0)) || 0;
   const cold = Math.max(0, COLD_BELOW - temp) / 10, hot = Math.max(0, temp - HOT_ABOVE) / 10;
+  const G = gripOf(row, key);
   const snow = ex.snow ? ex.snow.slice(from, from + len).reduce((t, v) => t + (v || 0), 0) : 0;
   const x = [1, rainScale(amount * WINDOW_HOURS / len, 0.25), rainScale(before, 1), cold, hot, wind / 10, sun, cold * sun, hot * sun,
-    rh == null ? 0.4 : Math.max(0, rh - 65) / 35];
-  return { amount, before, start: from, end: from + len, temp, rh, wind, sun, snow, x };
+    // Grip: humid air counts up to 1, and rock sweating throughout counts 2.5.
+    Math.max(rh == null ? 0.4 : Math.max(0, rh - 65) / 35, 2.5 * ((G && mean(G.sweat)) || 0))];
+  return { amount, before, start: from, end: from + len, temp, rh, wind, sun, snow, grip: G && mean(G.grip), sweat: (G && mean(G.sweat)) || 0, x };
 }
 
 function bestStretch(row, key, alt) {
@@ -1325,7 +1365,7 @@ function reasonFor(row, w, p) {
     [pull(3, 7), w.temp < 36 ? "very cold" : "cold"],
     [pull(4, 8), "hot"],
     [pull(5), "windy"],
-    [pull(9), "humid"],
+    [pull(9), w.sweat > 0.4 ? "sweating" : "greasy"],
   ].sort((a, b) => a[0] - b[0]);
   // A good day leads with the sky, and mentions a drawback only if it is a big one.
   if (p >= 0.65) return (w.sun > 0.6 ? "sunny" : w.sun > 0.3 ? "some sun" : "cloudy") + (bad[0][0] < -0.8 ? ", " + bad[0][1] : "");
@@ -1501,7 +1541,7 @@ function dayCell(row, key, slot, prev) {
     rating: null,
     shut: shut && shut.why,
     dry: dry ? `Best ${WINDOW_HOURS} hours: ${hourLabel(dry.start)}–${hourLabel(dry.end)}, about ${Math.round(dry.temp)}°, ${inches(dry.amount)} of precipitation, ` +
-      (dry.rh == null ? "" : `${Math.round(dry.rh)}% humidity, `) + `${Math.round(dry.wind)} mph wind. ` +
+      (dry.grip == null ? "" : gripWord(dry.grip, dry.sweat) + ", ") + `${Math.round(dry.wind)} mph wind. ` +
       (dry.before < 0.02 ? "Rock should be dry from earlier rain." : dry.before < 0.15 ? "Rock may be a little damp from earlier rain." : "Rock likely wet or seeping from earlier rain.") : null,
     parts: [slot.day, slot.night].filter(Boolean).map((p) => ({ name: p.name, text: p.detailedForecast })),
   };
@@ -1518,7 +1558,7 @@ function dayCell(row, key, slot, prev) {
       v: 1, recorded: !!slot.recorded, high: slot.day.temperature, low: slot.night ? slot.night.temperature : slot.day.low,
       rainChance: pop(slot.day), wind: slot.day.windSpeed, description: slot.day.shortForecast,
       rainChanceDayBefore: prev ? Math.max(pop(prev.day), pop(prev.night)) : null,
-      window: dry ? { amount: dry.amount, before: dry.before, start: dry.start, end: dry.end, temp: dry.temp, humidity: dry.rh, wind: dry.wind, sun: dry.sun } : null,
+      window: dry ? { amount: dry.amount, before: dry.before, start: dry.start, end: dry.end, temp: dry.temp, humidity: dry.rh, wind: dry.wind, sun: dry.sun, grip: dry.grip, sweat: dry.sweat } : null,
       sunrise: ex ? ex.rise : null, sunset: ex ? ex.set : null,
       precipByHour: ex ? ex.hours : null, snowByHour: ex ? ex.snow : null, cloudByHour: ex ? ex.cloud : null,
       hourlySource: hourlyOf(row, key).source,
@@ -1824,6 +1864,7 @@ async function loadRows(rows) {
       if (!om) continue;
       row._win = {};   // new data: forget the windows chosen from the old
       row._rng = {};
+      row._grip = null;
       row.extra = meteo.extra[row.id];
       row.omHourly = om.hourly;
       if (!row.slots) {
@@ -2225,6 +2266,8 @@ function lineChart(title, series, lo, hi, fmt, sun, opts = {}) {
   return chartBlock(title, legend, root);
 }
 
+let MORE = !!store("cw:moreData");   // show dew point and humidity too
+
 function dayCharts(info) {
   const out = [];
   const { hr, source } = hourlyOf(info.row, info.key);
@@ -2242,25 +2285,29 @@ function dayCharts(info) {
   // Each chart is queued as a function of "am I the last one", because only the bottom chart
   // carries the hour labels, and which chart is at the bottom depends on what data arrived.
   const plan = [];
-  const byHour = hourRatings(info.row, info.key);
-  if (byHour.some((v) => v != null)) {
-    plan.push((last) => {
-      const H = 26, root = svg("svg", { viewBox: `0 0 ${CW} ${H + (last ? 13 : 2)}`, role: "img" });
-      root._top = 2;
-      root._bars = true;
-      byHour.forEach((v, h) => {
-        if (v == null) return;
-        const wide = xAt(1) - xAt(0);
-        root.append(svg("rect", { class: "hr " + bandOf(v), x: xAt(h) + 0.5, y: 4, width: wide - 1, height: 20, rx: 2 }));
-        root.append(svg("text", { class: "hrt", x: xAt(h) + wide / 2, y: 17, "text-anchor": "middle" }, String(pct(v))));
-      });
-      if (last) for (const h of [6, 12, 18]) root.append(svg("text", { class: "ax", x: xAt(h), y: H + 11, "text-anchor": "middle" }, hourLabel(h)));
-      if (dry) root.append(svg("rect", { class: "hrw", x: xAt(dry.start), y: 3, width: xAt(dry.end) - xAt(dry.start), height: 22, rx: 3 }));
-      return chartBlock("Rating by hour, % good", [], root);
+  // A strip of numbered squares, one per daylight hour.
+  const strip = (title, values) => plan.push((last) => {
+    const H = 26, root = svg("svg", { viewBox: `0 0 ${CW} ${H + (last ? 13 : 2)}`, role: "img" });
+    root._top = 2;
+    root._bars = true;
+    values.forEach((v, h) => {
+      if (v == null) return;
+      const wide = xAt(1) - xAt(0);
+      root.append(svg("rect", { class: "hr " + bandOf(v), x: xAt(h) + 0.5, y: 4, width: wide - 1, height: 20, rx: 2 }));
+      root.append(svg("text", { class: "hrt", x: xAt(h) + wide / 2, y: 17, "text-anchor": "middle" }, String(Math.min(99, pct(v)))));   // three digits do not fit
     });
+    if (last) for (const h of [6, 12, 18]) root.append(svg("text", { class: "ax", x: xAt(h), y: H + 11, "text-anchor": "middle" }, hourLabel(h)));
+    if (dry) root.append(svg("rect", { class: "hrw", x: xAt(dry.start), y: 3, width: xAt(dry.end) - xAt(dry.start), height: 22, rx: 3 }));
+    return chartBlock(title, [], root);
+  });
+  const byHour = hourRatings(info.row, info.key), G = gripOf(info.row, info.key);
+  if (byHour.some((v) => v != null)) strip("Rating by hour, % good", byHour);
+  if (G && ex && ex.rise != null) {
+    const day = G.grip.map((v, h) => (h >= Math.ceil(ex.rise) && h + 1 <= Math.floor(ex.set) ? v : null));
+    if (day.some((v) => v != null)) strip("Grip by hour, % (100 is best)" + (dry && dry.sweat > 0.4 ? ": rock may sweat" : ""), day);
   }
   if (has("temp")) {
-    const keys = has("dew") ? ["temp", "dew"] : ["temp"];
+    const keys = MORE && has("dew") ? ["temp", "dew"] : ["temp"];
     const [lo, hi] = span(keys, 5);
     plan.push((last) => lineChart("Temperature °F", keys.map((k) => [k === "temp" ? "Temperature" : "Dewpoint", hr[k]]), lo, hi, (v) => Math.round(v) + "°", ex, { last }));
   }
@@ -2269,8 +2316,8 @@ function dayCharts(info) {
     const [lo, hi] = span(keys, 5, 0);
     plan.push((last) => lineChart("Wind mph", keys.map((k) => [k === "wind" ? "Wind" : "Gusts", hr[k]]), lo, hi, (v) => String(Math.round(v)), ex, { dir: hr.dir, last }));
   }
-  if (has("pop") || has("sky") || has("rh")) {
-    const keys = ["pop", "sky", "rh"].filter(has);
+  if (has("pop") || has("sky") || (MORE && has("rh"))) {
+    const keys = (MORE ? ["pop", "sky", "rh"] : ["pop", "sky"]).filter(has);
     const names = { pop: "Rain chance", sky: "Cloud cover", rh: "Humidity" };
     plan.push((last) => lineChart("Percent", keys.map((k) => [names[k], hr[k]]), 0, 100, (v) => Math.round(v) + "%", ex, { last }));
   }
@@ -2382,6 +2429,18 @@ function showPop(cell, rebuild) {
     if (info.dry) kids.push(el("div", "pd", info.dry));
     const charts = dayCharts(info);
     kids.push(...charts);
+    if (PIN && charts.length) {
+      const more = el("button", "pmore", MORE ? "Hide dew point and humidity" : "Show dew point and humidity");
+      more.type = "button";
+      more.addEventListener("click", () => {
+        MORE = !MORE;
+        store("cw:moreData", MORE);
+        const at = pop.scrollTop;
+        showPop(pop._for, true);
+        pop.scrollTop = at;
+      });
+      kids.push(more);
+    }
     for (const part of info.parts) {
       const para = el("p");
       para.append(el("b", "", part.name + " "), part.text);
@@ -2505,12 +2564,14 @@ function showHour(hx, clientY) {
   const hourly = hourRatings(info.row, info.key)[hb];
   if (hourly != null && !info.shut) add("", `Rating, ${hourLabel(hb)}–${hourLabel(hb + 1)}`, Math.round(hourly * 100) + "% good");
   add("c1", "Temperature", deg("temp"));
-  add("c2", "Dewpoint", deg("dew"));
+  const G = gripOf(info.row, info.key);
+  if (G && G.grip[h] != null) add("", "Grip", Math.round(G.grip[h] * 100) + "%" + (G.sweat[h] > 0.4 ? ", sweating" : ""));
+  if (MORE) add("c2", "Dewpoint", deg("dew"));
   add("c1", "Wind", at("wind") == null ? null : Math.round(at("wind")) + " mph" + (at("dir") == null ? "" : " from " + compass(at("dir"))));
   add("c2", "Gusts", at("gust") == null ? null : Math.round(at("gust")) + " mph");
   add("c1", "Rain chance", pct("pop"));
   add("c2", "Cloud cover", pct("sky"));
-  add("c3", "Humidity", pct("rh"));
+  if (MORE) add("c3", "Humidity", pct("rh"));
   if (ex && ex.hours[hb] != null) {
     const span = `${hourLabel(hb)}–${hourLabel(hb + 1)}`, snowHr = (ex.snow && ex.snow[hb]) || 0;
     if (snowHr > 0.005) {
@@ -2552,12 +2613,14 @@ function showRange(a, b, clientY) {
   const rows = [];
   const add = (cls, name, text) => { if (text != null) rows.push([cls, name, text]); };
   add("c1", "Temperature", range("temp", "°"));
-  add("c2", "Dewpoint", range("dew", "°"));
+  const G = gripOf(info.row, info.key), gs = G ? G.grip.slice(from, Math.min(23, to) + 1).filter((v) => v != null).map((v) => Math.round(v * 100)) : [];
+  if (gs.length) add("", "Grip", (Math.min(...gs) === Math.max(...gs) ? gs[0] : `${Math.min(...gs)}–${Math.max(...gs)}`) + "%");
+  if (MORE) add("c2", "Dewpoint", range("dew", "°"));
   add("c1", "Wind", range("wind", " mph") == null ? null : range("wind", " mph") + from_);
   add("c2", "Gusts", range("gust", " mph"));
   add("c1", "Rain chance", range("pop", "%"));
   add("c2", "Cloud cover", range("sky", "%"));
-  add("c3", "Humidity", range("rh", "%"));
+  if (MORE) add("c3", "Humidity", range("rh", "%"));
   const wet = ex ? ex.hours.slice(from, to).filter((v) => v != null) : [];
   const snowed = ex && ex.snow ? ex.snow.slice(from, to).reduce((t, v) => t + (v || 0), 0) : 0;
   if (wet.length) {
@@ -2662,7 +2725,7 @@ window.addEventListener("scroll", () => {
     ["Sun", "The clear-sky share of the 5 hours, 0 to 1.", bySun(0.3, 0.6)],
     ["Sunny while cold", "Cold multiplied by sun.", bySun(0, -PRIOR[3])],
     ["Sunny while hot", "Heat multiplied by sun.", bySun(0, -0.8)],
-    ["Humidity", "How far above 65%, where 100% is 1.", w(PRIOR[9])],
+    ["Poor grip", "Humidity above 65%, where 100% is 1. Rock sweating for all 5 hours is 2.5.", w(PRIOR[9])],
   ];
   $("mtbody").replaceChildren(...inputs.map((cells) => {
     const tr = el("tr");
