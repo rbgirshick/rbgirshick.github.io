@@ -1095,7 +1095,7 @@ async function fetchPast(rows) {
         shortForecast: WMO[d.weather_code[i]] || "—",
         // Stand-in for "rain chance" so past days feed the same model: 10+ wet hours counts as 100%.
         probabilityOfPrecipitation: { value: Math.min(100, Math.round(hours * 10)) },
-        detailedForecast: `High ${hi}°, low ${lo}°. ${inches.toFixed(2)} in of precipitation over ${hours} hour${hours === 1 ? "" : "s"}. Wind up to ${wind} mph. (Open-Meteo estimate, not a station reading.)`,
+        detailedForecast: `High ${hi}°, low ${lo}°. ${inches.toFixed(2)}″ of precipitation over ${hours} hour${hours === 1 ? "" : "s"}. Wind up to ${wind} mph. (Open-Meteo estimate, not a station reading.)`,
       } };
     });
     byId[rows[n].id] = out;
@@ -1118,7 +1118,7 @@ function omForecast(loc) {
       name: "Forecast", temperature: hi, low: lo, windSpeed: wind + " mph", shortForecast: sky,
       probabilityOfPrecipitation: { value: chance == null ? Math.min(100, Math.round((d.precipitation_hours[i] || 0) * 10)) : chance },
       detailedForecast: `${sky}. High ${hi}°, low ${lo}°.` + (chance == null ? "" : ` Chance of precipitation ${chance}%.`) +
-        ` ${amount.toFixed(2)} in of precipitation expected. Wind up to ${wind} mph. (Open-Meteo forecast.)`,
+        ` ${amount.toFixed(2)}″ of precipitation expected. Wind up to ${wind} mph. (Open-Meteo forecast.)`,
     } };
   });
   const layers = { temp: "temperature_2m", dew: "dew_point_2m", wind: "wind_speed_10m", gust: "wind_gusts_10m",
@@ -1445,7 +1445,7 @@ function closedOn(row, key) {
 
 const hourLabel = (h) => (h % 12 || 12) + (h % 24 < 12 ? "am" : "pm");
 const compass = (deg) => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(deg / 22.5) % 16];
-const inches = (x) => (x < 0.005 ? "0" : x.toFixed(2)) + " in";
+const inches = (x) => (x < 0.005 ? "0" : x.toFixed(2)) + "″";
 
 const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 
@@ -1536,7 +1536,7 @@ function dayCell(row, key, slot, prev) {
 
   const low = slot.night ? slot.night.temperature : main.low;
   const wind = (main.windSpeed || "").replace(" to ", "–");
-  const wet = main.precipIn != null ? main.precipIn.toFixed(2) + " in" : pop(main) + "%";
+  const wet = main.precipIn != null ? main.precipIn.toFixed(2) + "″" : pop(main) + "%";
   const dry = slot.day && windowFor(row, key), shut = closedOn(row, key);
   const x = slot.day && (dry ? dry.x : dayInputs(slot, prev));
   const rate = x && ratingFor(row, key, x);
@@ -2557,8 +2557,8 @@ function hourAt(ev, root) {
 }
 
 // Amounts for the values box: a non-zero amount too small to show as 0.01 reads "trace".
-const liquidIn = (v) => (v > 0 && v < 0.005 ? "trace" : v.toFixed(2) + " in");
-const snowIn = (v) => (v < 0.095 ? v.toFixed(2) : v.toFixed(1)) + " in";
+const liquidIn = (v) => (v > 0 && v < 0.005 ? "trace" : v.toFixed(2) + "″");
+const snowIn = (v) => (v < 0.095 ? v.toFixed(2) : v.toFixed(1)) + "″";
 
 function fillVals(title, rows, clientY) {
   const vals = $("vals"), pop = $("pop");
@@ -2768,8 +2768,8 @@ window.addEventListener("scroll", () => {
   const bySun = (lo, hi) => (lo === hi ? w(lo) : `${lo === 0 ? "0" : w(lo)} shaded to ${w(hi)} full sun`);
   const inputs = [
     ["Baseline", "The same for every day.", w(PRIOR[0])],
-    ["Rain", "Rain in the 5 hours, on a square-root scale so light rain still counts: 0.02 in is 0.28, and 0.25 in or more is 1.", w(PRIOR[1])],
-    ["Wet rock", "Rain over the previous 5 days, fading as the rock dries, on the same kind of scale: 1 in still in the rock is 1.", w(PRIOR[2])],
+    ["Rain", "Rain in the 5 hours, on a square-root scale so light rain still counts: 0.02″ is 0.28, and 0.25″ or more is 1.", w(PRIOR[1])],
+    ["Wet rock", "Rain over the previous 5 days, fading as the rock dries, on the same kind of scale: 1″ still in the rock is 1.", w(PRIOR[2])],
     ["Cold", `Each 10°F the average is below ${COLD_BELOW}°F.`, w(PRIOR[3])],
     ["Heat", `Each 10°F the average is above ${HOT_ABOVE}°F.`, w(PRIOR[4])],
     ["Wind", "Each 10 mph of average wind.", w(PRIOR[5])],
