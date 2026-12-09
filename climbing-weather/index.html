@@ -134,7 +134,7 @@
 
   /* ---- Day cards ---- */
   .cell {
-    position: relative; border-radius: 10px; padding: 6px 8px 10px; height: 116px; overflow: hidden;
+    position: relative; border-radius: 10px; padding: 6px 8px 10px; height: 120px; overflow: hidden;
     background: var(--none); display: flex; flex-direction: column; container-type: inline-size;
   }
   .cell.r1 { background: var(--r1); color: var(--r1-ink); }
@@ -153,6 +153,7 @@
   .cell.unsure.r4, button.bb.unsure.r4 { background: color-mix(in srgb, var(--r4) 45%, var(--panel)); }
   .cell.unsure.r5, button.bb.unsure.r5 { background: color-mix(in srgb, var(--r5) 45%, var(--panel)); }
   .why, .hrs, .meta { flex: none; }
+  @media (min-width: 721px) { body.editing .cell { height: 140px; } }
   .hrs { overflow: hidden; }
   .why { font: 600 14px/1.25 var(--num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
   /* Bad days open up when clicked, and all of them do in edit mode. */
@@ -534,7 +535,7 @@
     <div class="scale" aria-label="Rating colours">
       <span class="r1">under 20% good</span><span class="r2">20–39%</span><span class="r3">40–59%</span><span class="r4">60–79%</span><span class="r5">80%+</span>
     </div>
-    <span>Each card shows how good the day looks, the main reason, the best 5 hours with the rain expected in them, then the high and low in °F and rain chance. Wind appears only from 10 mph. A pale card with a range means the forecast is unsettled. Days under 20% show only the rating until you click them. Hover any card for details.</span>
+    <span>Each card shows how good the day looks, the main reason, the best 5 hours with the rain expected in them, then the high and low in °F (with wind, from 10 mph), and the rain chance with the day's total rain and snow, if any. A pale card with a range means the forecast is unsettled. Days under 20% show only the rating until you click them. Hover any card for details.</span>
   </div>
 
   <p class="other">
@@ -1554,10 +1555,20 @@ function dayCell(row, key, slot, prev) {
     if (dry.amount < 0.005 && dry.grip >= 0.6 && dry.sweat <= 0.4) hrs.append(el("span", "gp", gripWord(dry.grip, dry.sweat)));   // only when it is good
     cell.append(hrs);
   }
+  // High and low, with wind if there is enough to matter; then rain chance and the day's totals.
   const meta = el("div", "meta");
-  meta.append(el("span", "", (slot.day ? slot.day.temperature + "°" : "low") + (low != null ? (slot.day ? "/" : " ") + low + "°" : "")), el("span", "", `💧${wet}`));
-  cell.append(meta);
-  if (Math.max(0, ...(wind.match(/\d+/g) || []).map(Number)) >= 10) cell.append(el("div", "meta wd", "wind " + wind));   // only wind worth knowing about
+  meta.append(el("span", "", (slot.day ? slot.day.temperature + "°" : "low") + (low != null ? (slot.day ? "/" : " ") + low + "°" : "")));
+  if (Math.max(0, ...(wind.match(/\d+/g) || []).map(Number)) >= 10) meta.append(el("span", "", wind));
+  const falls = el("div", "meta"), dayEx = row.extra && row.extra[key];
+  falls.append(el("span", "", `💧${wet}`));
+  if (dayEx) {
+    // Midnight to midnight. Snow is depth; its water (7 in of snow to 1) is taken out of the rain.
+    const sum = (a) => (a || []).reduce((t, v) => t + (v || 0), 0);
+    const snow = sum(dayEx.snow), rain = Math.max(0, sum(dayEx.hours) - snow / 7);
+    if (rain >= 0.005 && main.precipIn == null) falls.append(el("span", "", rain.toFixed(2) + "″"));
+    if (snow >= 0.05) falls.append(el("span", "", `❄${snow.toFixed(1)}″`));
+  }
+  cell.append(meta, falls);
   const day = KEYS.find((k) => k.key === key);
   const info = {
     row, key, recorded: !!slot.recorded,
