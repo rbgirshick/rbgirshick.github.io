@@ -262,7 +262,7 @@
   @media (prefers-color-scheme: dark) and (min-width: 721px) and (hover: hover) { #pop, #vals { --c1: #338ced; --c2: #e76624; --c3: #00a888; --cs: #e24d8b; } }
   #pop.pinned { pointer-events: auto; max-height: calc(100vh - 16px); overflow-y: auto; border-color: var(--muted); }
   #pop.pinned .ch svg { cursor: crosshair; }
-  .cell { cursor: pointer; }
+  .cell { cursor: pointer; scroll-margin: 70px 0 24px; }
   .cell.pinned { box-shadow: 0 0 0 2px var(--ink); }
   td.past .cell.pinned { opacity: 1; }
   .ch .arw { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
@@ -2486,7 +2486,7 @@ function showPop(cell, rebuild) {
       ? "Click the card to keep this open" + (charts.length ? " and read values off the charts." : ".")
       : touch
         ? (charts.length ? "Touch a chart for that hour's values, or slide sideways across it for ranges and totals over a time window. " : "") + "Swipe this text sideways for other days."
-        : "Pinned. " + (charts.length ? "Hover the charts for hourly values, or drag across them for ranges and totals over a time window (click a chart to clear it). " : "") + "Click the card again or press Esc to close."));
+        : "Pinned. " + (charts.length ? "Hover the charts for hourly values, or drag across them for ranges and totals over a time window (click a chart to clear it). " : "") + "Arrow keys move between days and crags. Click the card again or press Esc to close."));
     pop.replaceChildren(...kids);
     pop.scrollTop = 0;
     hideVals(true);
@@ -2737,6 +2737,22 @@ for (const tb of TBODIES) tb.addEventListener("click", (ev) => {
   if (ev.target.closest("button, a, input")) { hidePop(); return; }   // thumbs, links and the rename box keep their own behaviour
   const cell = ev.target.closest(".cell");
   if (cell && POPS.get(cell)) setPin(cell);
+});
+// With a popup pinned, the arrow keys move it: left and right by day, up and down by crag (open sections only).
+document.addEventListener("keydown", (ev) => {
+  const info = PIN && $("pop")._for && POPS.get($("pop")._for);
+  if (!info || !/^Arrow/.test(ev.key) || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+  if (document.querySelector("dialog[open]") || (ev.target.closest && ev.target.closest("input"))) return;
+  let to = null;
+  if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") to = neighborCell(info, ev.key === "ArrowLeft" ? -1 : 1);
+  else {
+    const column = [...document.querySelectorAll(".cell")].filter((c) => c.dataset.pid && c.dataset.pid.endsWith("|" + info.key) && c.closest("details").open);
+    to = column[column.indexOf($("pop")._for) + (ev.key === "ArrowUp" ? -1 : 1)];
+  }
+  ev.preventDefault();   // at an edge, stay put rather than scroll the page
+  if (!to) return;
+  to.scrollIntoView({ block: "nearest" });
+  setPin(to);
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && PIN && !(ev.target.closest && ev.target.closest("input"))) setPin(null);
